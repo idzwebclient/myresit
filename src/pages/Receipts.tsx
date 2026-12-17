@@ -1,13 +1,13 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
 import { api, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
-import { count, grams, rm } from "../format";
+import { count, grams, rm, rmSen } from "../format";
 import { Icon } from "../icons";
 import ReceiptView, { waLink } from "../ReceiptView";
 import { Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast, VideoField } from "../ui";
 
 type Metal = Purity["metal"];
-type Item = { metal: Metal; purity: string; weight_g: string; price: string };
+type Item = { metal: Metal; purity: string; remark: string; weight_g: string; amount: string };
 type Method = "tunai" | "bank" | "campur";
 
 const METAL_LABEL: Record<Metal, string> = { emas: "Emas", perak: "Perak" };
@@ -17,7 +17,8 @@ const METHODS: { value: Method; label: string }[] = [
   { value: "campur", label: "Tunai + bank" },
 ];
 
-const newItem = (): Item => ({ metal: "emas", purity: "", weight_g: "", price: "" });
+const OTHER = "Lain-lain";
+const newItem = (): Item => ({ metal: "emas", purity: "", remark: "", weight_g: "", amount: "" });
 const EMPTY = {
   kind: "beli" as "beli" | "pajak",
   branch_id: "",
@@ -27,8 +28,8 @@ const EMPTY = {
   address: "",
   items: [newItem()],
   institution: "",
-  loan: "",
   redeem: "",
+  payout: "",
   method: "tunai" as Method,
   cash: "",
   bank_name: "",
@@ -84,17 +85,18 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   }, [phone]);
 
   const setItem = (index: number, patch: Partial<Item>) => setForm((f) => ({ ...f, items: f.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) }));
-  const value = form.items.reduce((sum, it) => sum + Math.round((Number(it.weight_g) || 0) * toSen(it.price)), 0);
-  const redeem = form.kind === "pajak" ? toSen(form.redeem) : 0;
-  const paid = value - redeem;
+  const pajak = form.kind === "pajak";
+  const redeem = pajak ? toSen(form.redeem) : 0;
+  const paid = pajak ? toSen(form.payout) : form.items.reduce((sum, it) => sum + toSen(it.amount), 0);
+  const value = paid + redeem;
   const cash = form.method === "tunai" ? paid : form.method === "bank" ? 0 : toSen(form.cash);
   const transfer = paid - cash;
 
   const customerReady = /^01\d{8,9}$/.test(phone) && !!form.name.trim() && form.ic_no.replace(/\D/g, "").length === 12 && !!form.branch_id;
   const itemsReady =
-    form.items.every((it) => !!it.purity && Number(it.weight_g) > 0 && Number(it.price) > 0) &&
-    (form.kind === "beli" || (!!form.institution.trim() && redeem > 0)) &&
-    paid >= 0 &&
+    form.items.every((it) => !!it.purity && (it.purity !== OTHER || !!it.remark.trim()) && Number(it.weight_g) > 0 && (pajak || Number(it.amount) > 0)) &&
+    (!pajak || (!!form.institution.trim() && redeem > 0)) &&
+    paid > 0 &&
     cash >= 0 &&
     transfer >= 0 &&
     (transfer === 0 || (!!form.bank_name.trim() && !!form.bank_account.trim() && !!form.bank_holder.trim()));
@@ -105,7 +107,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   async function save() {
     const { phone: _, name, ic_no, address, items, transfer_key, ...rest } = form;
     const made = await api<{ id: number }>("/receipts", {
-      body: { ...rest, customer: { phone, name, ic_no, address }, items, cash: cash / 100, transfer_key: transfer > 0 ? transfer_key : "" },
+      body: { ...rest, customer: { phone, name, ic_no, address }, items, paid: form.payout, cash: cash / 100, transfer_key: transfer > 0 ? transfer_key : "" },
     });
     toast("Resit berjaya disimpan. Hantar ke WhatsApp sekarang.");
     setOpen(false);
@@ -270,12 +272,15 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                           <Select
                             label="Mutu"
                             value={it.purity}
-                            onChange={(v) => setItem(i, { purity: v })}
+                            onChange={(v) => setItem(i, { purity: v, remark: "" })}
                             placeholder="Pilih mutu"
-                            options={purities.filter((p) => p.metal === it.metal).map((p) => ({ value: p.name, label: p.name }))}
+                            options={[...purities.filter((p) => p.metal === it.metal).map((p) => ({ value: p.name, label: p.name })), { value: OTHER, label: OTHER }]}
                           />
+                          {it.purity === OTHER && (
+                            <Field label="Nyatakan mutu" value={it.remark} onChange={(v) => setItem(i, { remark: v })} placeholder="Contoh: emas putih 18K" />
+                          )}
                           <Field label="Berat (g)" value={it.weight_g} onChange={(v) => setItem(i, { weight_g: v })} inputMode="decimal" placeholder="0.00" />
-                          <Field label="Harga segram (RM)" value={it.price} onChange={(v) => setItem(i, { price: v })} inputMode="decimal" placeholder="0.00" />
+                          {!pajak && <Field label="Jumlah harga (RM)" value={it.amount} onChange={(v) => setItem(i, { amount: v })} inputMode="decimal" placeholder="0.00" />}
                         </div>
                       </fieldset>
                     ))}
@@ -288,8 +293,8 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     {form.kind === "pajak" && (
                       <div className="grid-2">
                         <Field label="Institusi pajak" value={form.institution} onChange={set("institution")} />
-                        <Field label="Nilai pinjaman (RM)" value={form.loan} onChange={set("loan")} inputMode="decimal" />
-                        <Field label="Jumlah tebus (RM)" value={form.redeem} onChange={set("redeem")} inputMode="decimal" />
+                        <Field label="Nilai tebus (RM)" value={form.redeem} onChange={set("redeem")} inputMode="decimal" hint="Dibayar kepada kedai pajak" />
+                        <Field label="Bayaran kepada customer (RM)" value={form.payout} onChange={set("payout")} inputMode="decimal" />
                       </div>
                     )}
 
@@ -301,7 +306,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                         </button>
                       ))}
                     </div>
-                    {form.method === "campur" && <Field label="Bayaran tunai (RM)" value={form.cash} onChange={set("cash")} inputMode="decimal" hint={`Baki ${rm(Math.max(transfer, 0))} melalui bank`} />}
+                    {form.method === "campur" && <Field label="Bayaran tunai (RM)" value={form.cash} onChange={set("cash")} inputMode="decimal" hint={`Baki ${rmSen(Math.max(transfer, 0))} melalui bank`} />}
                     {transfer > 0 && (
                       <div className="grid-2">
                         <Field label="Nama bank" value={form.bank_name} onChange={set("bank_name")} placeholder="Maybank" />
@@ -311,24 +316,24 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     )}
 
                     <dl className="sum">
-                      <dt>Nilai barang</dt>
-                      <dd>{rm(value)}</dd>
-                      {redeem > 0 && (
+                      {pajak && (
                         <>
-                          <dt>Tolak tebus pajak</dt>
-                          <dd>− {rm(redeem)}</dd>
+                          <dt>Nilai tebus</dt>
+                          <dd>{rmSen(redeem)}</dd>
+                          <dt>Jumlah keseluruhan</dt>
+                          <dd>{rmSen(value)}</dd>
                         </>
                       )}
                       {form.method === "campur" && (
                         <>
                           <dt>Tunai</dt>
-                          <dd>{rm(cash)}</dd>
+                          <dd>{rmSen(cash)}</dd>
                           <dt>Bank transfer</dt>
-                          <dd>{rm(transfer)}</dd>
+                          <dd>{rmSen(transfer)}</dd>
                         </>
                       )}
-                      <dt className="total">Baki dibayar</dt>
-                      <dd className={paid < 0 ? "total bad" : "total"}>{rm(paid)}</dd>
+                      <dt className="total">Dibayar kepada customer</dt>
+                      <dd className="total">{rmSen(paid)}</dd>
                     </dl>
                   </>
                 ),

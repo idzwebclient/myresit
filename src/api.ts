@@ -86,7 +86,6 @@ export type ReceiptDetail = {
   silver_g: number;
   value_sen: number;
   redeem_sen: number;
-  loan_sen: number;
   paid_sen: number;
   cash_sen: number;
   transfer_sen: number;
@@ -121,7 +120,7 @@ export type ReceiptDetail = {
   address: string;
   agent: string | null;
   agent_phone: string | null;
-  items: { metal: "emas" | "perak"; purity: string; weight_g: number; price_sen: number; amount_sen: number }[];
+  items: { metal: "emas" | "perak"; purity: string; weight_g: number; amount_sen: number }[];
 };
 
 export type Withdrawal = {

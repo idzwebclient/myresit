@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import type { ReceiptDetail } from "./api";
 import { useSize } from "./Camera";
-import { dateOf, grams, rm, timeOf } from "./format";
+import { dateOf, grams, rmSen, timeOf } from "./format";
 import { Icon } from "./icons";
 
 type Media = "item" | "ic" | "still" | "logo";
@@ -18,7 +18,7 @@ export function waLink(r: ReceiptDetail, to: "customer" | "agent") {
   const total = grams(r.gold_g + r.silver_g);
   const text =
     to === "customer"
-      ? `Assalamualaikum ${r.customer},\nTerima kasih kerana berurusan dengan ${r.company} (${r.branch}).\n\nNo. resit: ${r.number}\nBaki dibayar: ${rm(r.paid_sen)}\n\nResit penuh: ${publicLink(r)}`
+      ? `Assalamualaikum ${r.customer},\nTerima kasih kerana berurusan dengan ${r.company} (${r.branch}).\n\nNo. resit: ${r.number}\nJumlah dibayar: ${rmSen(r.paid_sen)}\n\nResit penuh: ${publicLink(r)}`
       : `Hai ${r.agent},\nCustomer anda ${r.customer} (${r.phone}) telah berurusan di ${r.branch}.\n\nNo. resit: ${r.number}\nBerat: ${total}\n\nResit penuh: ${publicLink(r)}`;
   return `https://wa.me/${waNumber(to === "customer" ? r.phone : r.agent_phone!)}?text=${encodeURIComponent(text)}`;
 }
@@ -107,8 +107,7 @@ export default function ReceiptView({ r, media }: { r: ReceiptDetail; media: (ki
             <tr>
               <th>Barang</th>
               <th className="r">Berat</th>
-              <th className="r">Harga segram</th>
-              <th className="r">Jumlah</th>
+              {!pajak && <th className="r">Jumlah</th>}
             </tr>
           </thead>
           <tbody>
@@ -119,8 +118,7 @@ export default function ReceiptView({ r, media }: { r: ReceiptDetail; media: (ki
                   {METAL[it.metal]} {it.purity}
                 </td>
                 <td className="r">{grams(it.weight_g)}</td>
-                <td className="r">{rm(it.price_sen)}</td>
-                <td className="r">{rm(it.amount_sen)}</td>
+                {!pajak && <td className="r">{rmSen(it.amount_sen)}</td>}
               </tr>
             ))}
           </tbody>
@@ -128,8 +126,7 @@ export default function ReceiptView({ r, media }: { r: ReceiptDetail; media: (ki
             <tr>
               <td>Jumlah berat</td>
               <td className="r">{grams(weight)}</td>
-              <td />
-              <td className="r">{rm(r.value_sen)}</td>
+              {!pajak && <td className="r">{rmSen(r.value_sen)}</td>}
             </tr>
           </tfoot>
         </table>
@@ -151,32 +148,35 @@ export default function ReceiptView({ r, media }: { r: ReceiptDetail; media: (ki
             {pajak && (
               <>
                 <dt>Surat pajak</dt>
-                <dd>
-                  {r.institution} · pinjaman {rm(r.loan_sen)}
-                </dd>
+                <dd>{r.institution}</dd>
               </>
             )}
           </dl>
           <dl className="doc-sum">
-            <dt>Nilai barang</dt>
-            <dd>{rm(r.value_sen)}</dd>
-            {pajak && (
+            {pajak ? (
               <>
-                <dt>Tolak tebus pajak</dt>
-                <dd>− {rm(r.redeem_sen)}</dd>
+                <dt>Nilai tebus</dt>
+                <dd>{rmSen(r.redeem_sen)}</dd>
+                <dt>Jumlah keseluruhan</dt>
+                <dd>{rmSen(r.value_sen)}</dd>
+              </>
+            ) : (
+              <>
+                <dt>Jumlah harga</dt>
+                <dd>{rmSen(r.value_sen)}</dd>
               </>
             )}
             {r.cash_sen > 0 && r.transfer_sen > 0 && (
               <>
                 <dt>Tunai</dt>
-                <dd>{rm(r.cash_sen)}</dd>
+                <dd>{rmSen(r.cash_sen)}</dd>
                 <dt>Bank transfer</dt>
-                <dd>{rm(r.transfer_sen)}</dd>
+                <dd>{rmSen(r.transfer_sen)}</dd>
               </>
             )}
             <div className="doc-due">
-              <span>Baki dibayar</span>
-              <b>{rm(r.paid_sen)}</b>
+              <span>Dibayar kepada customer</span>
+              <b>{rmSen(r.paid_sen)}</b>
             </div>
           </dl>
         </section>

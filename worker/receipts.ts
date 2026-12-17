@@ -7,6 +7,7 @@ import { companyFor, receiptScope } from "./scope";
 const receipts = new Hono<App>();
 
 const METALS = ["emas", "perak"] as const;
+const OTHER = "Lain-lain";
 const MAKERS = ["partner", "manager", "staff"];
 const sen = (value: unknown) => Math.round(Number(value) * 100);
 
@@ -75,20 +76,22 @@ receipts.post("/", async (c) => {
     const metal = check.oneOf(item.metal, METALS, "Jenis logam");
     const weight = Math.round(Number(item.weight_g) * 100) / 100;
     if (!(weight > 0 && weight <= 100000)) fail(400, "Berat barang tidak sah");
-    const price = sen(item.price);
-    if (!(price >= 0)) fail(400, "Harga segram tidak sah");
-    const purity = check.text(item, "purity", "Mutu", 20);
-    if (!allowed.some((a) => a.metal === metal && a.name === purity)) fail(400, `Mutu ${purity} tiada dalam senarai`);
-    return { metal, purity, weight, price, amount: Math.round(weight * price) };
+    const amount = kind === "beli" ? sen(item.amount) : 0;
+    if (kind === "beli" && !(amount > 0)) fail(400, "Jumlah harga barang wajib diisi");
+    const picked = check.text(item, "purity", "Mutu", 20);
+    const other = picked === OTHER;
+    if (!other && !allowed.some((a) => a.metal === metal && a.name === picked)) fail(400, `Mutu ${picked} tiada dalam senarai`);
+    const purity = other ? `${OTHER} (${check.text(item, "remark", "Keterangan mutu lain-lain", 60)})` : picked;
+    return { metal, purity, weight, amount };
   });
 
   const total = (metal: string) => Math.round(items.filter((i) => i.metal === metal).reduce((a, i) => a + i.weight, 0) * 100) / 100;
-  const value = items.reduce((a, i) => a + i.amount, 0);
-  const loan = kind === "pajak" ? sen(body.loan) : 0;
   const redeem = kind === "pajak" ? sen(body.redeem) : 0;
-  if (kind === "pajak" && !(redeem > 0)) fail(400, "Jumlah tebus wajib diisi");
-  const paid = value - redeem;
-  if (paid < 0) fail(400, "Nilai barang kurang daripada jumlah tebus");
+  if (kind === "pajak" && !(redeem > 0)) fail(400, "Nilai tebus wajib diisi");
+  const paid = kind === "pajak" ? sen(body.paid) : items.reduce((a, i) => a + i.amount, 0);
+  if (!(paid > 0)) fail(400, kind === "pajak" ? "Bayaran kepada customer wajib diisi" : "Jumlah harga barang wajib diisi");
+  const value = paid + redeem;
+  const loan = 0;
 
   const method = check.oneOf(body.method, ["tunai", "bank", "campur"] as const, "Kaedah bayaran");
   const cash = method === "tunai" ? paid : method === "bank" ? 0 : sen(body.cash);
@@ -136,7 +139,7 @@ receipts.post("/", async (c) => {
     ...items.map((i) =>
       db
         .prepare("INSERT INTO receipt_items (receipt_id, metal, purity, weight_g, price_sen, amount_sen) VALUES ((SELECT id FROM receipts WHERE token = ?), ?, ?, ?, ?, ?)")
-        .bind(token, i.metal, i.purity, i.weight, i.price, i.amount),
+        .bind(token, i.metal, i.purity, i.weight, 0, i.amount),
     ),
   ]);
 
