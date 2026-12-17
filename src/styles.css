@@ -3819,3 +3819,92 @@ a.btn {
 .heir-nudge span {
   flex: 1;
 }
+
+.balance-line {
+  margin: 0 0 10px;
+  font-size: 1.3rem;
+}
+
+.balance-line .sub {
+  font-size: 0.85rem;
+}
+
+.pay-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 14px;
+}
+
+.pay-form > p {
+  margin: 0;
+}
+
+.payout-table .payee {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.me-photo {
+  position: relative;
+  flex: none;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  cursor: pointer;
+}
+
+.me-photo .avatar {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  font-size: 1.6rem;
+}
+
+.me-photo.busy .avatar {
+  opacity: 0.5;
+}
+
+.me-photo-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--text);
+  color: #fff;
+}
+
+.profile > div {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.profile h3 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.link-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--gold-ink);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.me-camera {
+  display: grid;
+  gap: 6px;
+  margin-top: 16px;
+}

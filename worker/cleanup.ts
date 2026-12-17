@@ -14,6 +14,7 @@ const SOURCES = [
   ["users", "ic_key"],
   ["claims", "receipt_key"],
   ["companies", "logo_key"],
+  ["withdrawals", "proof_key"],
 ];
 
 const USED = `SELECT value AS k FROM json_each(?) WHERE ${SOURCES.map(([table, column]) => `value IN (SELECT ${column} FROM ${table})`).join(" OR ")}`;

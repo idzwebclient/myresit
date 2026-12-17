@@ -1,6 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
-import { api, peek, type Withdrawal } from "../api";
+import { api, fileUrl, peek, type Withdrawal } from "../api";
 import { count, rmSen } from "../format";
 import { Drawer, Empty, Field, PageHead, Skeleton, useToast } from "../ui";
 import { STATUS, STATUS_PILL } from "./Earnings";
@@ -87,6 +87,12 @@ export default function Payouts({ company }: { company: number }) {
                     <small className="sub show-sm mono">
                       {w.bank_name} {w.bank_account}
                     </small>
+                    {w.payee_note && <small className="sub payee">{w.payee_note}</small>}
+                    {w.proof_key && (
+                      <a className="sub" href={fileUrl(w.proof_key)} target="_blank" rel="noreferrer">
+                        Lihat dokumen
+                      </a>
+                    )}
                   </td>
                   <td className="hide-sm">
                     {w.bank_name} <span className="mono">{w.bank_account}</span>

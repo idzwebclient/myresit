@@ -285,7 +285,7 @@ export function Avatar({ name, src, size = 36 }: { name: string; src?: string | 
     .join("")
     .toUpperCase();
   return src ? (
-    <img className="avatar" src={fileUrl(src)} alt="" width={size} height={size} loading="lazy" />
+    <img className="avatar" src={fileUrl(src)} alt="" width={size} height={size} style={{ width: size, height: size }} loading="lazy" />
   ) : (
     <span className="avatar" style={{ width: size, height: size }}>
       {initials}

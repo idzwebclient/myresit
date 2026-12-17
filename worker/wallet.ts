@@ -1,8 +1,10 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { type App, fail } from "./auth";
 import * as check from "./check";
+import { stored } from "./files";
 import { needs } from "./features";
+import { RELATIONS } from "../shared/heirs";
 
 const wallet = new Hono<App>();
 
@@ -69,7 +71,7 @@ wallet.get("/requests", async (c) => {
   if (user.role !== "hq") fail(403, "Hanya HQ boleh urus withdraw");
   const company = user.company_id;
   const { results } = await c.env.DB.prepare(
-    `SELECT w.id, w.amount_sen, w.bank_name, w.bank_account, w.bank_holder, w.status, w.reference,
+    `SELECT w.id, w.amount_sen, w.bank_name, w.bank_account, w.bank_holder, w.status, w.reference, w.payee_note, w.proof_key,
        datetime(w.created_at, '+8 hours') AS created_at, datetime(w.handled_at, '+8 hours') AS handled_at,
        a.name AS agent, a.phone, a.state, h.name AS handler
      FROM withdrawals w JOIN users a ON a.id = w.agent_id LEFT JOIN users h ON h.id = w.handled_by
@@ -93,6 +95,53 @@ wallet.patch("/requests/:id", async (c) => {
     .bind(status, reference, user.id, Number(c.req.param("id")), user.company_id)
     .first();
   if (!row) fail(404, "Permohonan tidak dijumpai atau sudah diurus");
+  return c.json(row);
+});
+
+async function companyAgent(c: Context<App>) {
+  const user = c.get("user");
+  if (user.role !== "hq") fail(403, "Hanya HQ boleh bayar baki agent");
+  const agent = await c.env.DB.prepare("SELECT id, name, active FROM users WHERE id = ? AND role = 'agent' AND company_id = ?")
+    .bind(Number(c.req.param("id")), user.company_id)
+    .first<{ id: number; name: string; active: number }>();
+  if (!agent) fail(404, "Agent tidak dijumpai");
+  return agent;
+}
+
+wallet.get("/agent/:id", async (c) => {
+  const agent = await companyAgent(c);
+  const [balance, heirs] = await Promise.all([
+    c.env.DB.prepare(`SELECT ${balanceSql(agent.id)} AS balance, (SELECT COALESCE(SUM(amount_sen), 0) FROM withdrawals WHERE agent_id = ? AND status = 'pending') AS pending`)
+      .bind(agent.id)
+      .first<{ balance: number; pending: number }>(),
+    c.env.DB.prepare("SELECT name, ic_no, relation, phone FROM heirs WHERE user_id = ? ORDER BY id").bind(agent.id).all(),
+  ]);
+  return c.json({ ...balance, active: agent.active, heirs: heirs.results });
+});
+
+wallet.post("/agent/:id/pay", async (c) => {
+  const agent = await companyAgent(c);
+  if (agent.active) fail(400, "Agent masih aktif. Dia boleh mohon withdraw sendiri.");
+  const user = c.get("user");
+  const body = await check.body(c);
+  const amount = Math.round(Number(body.amount) * 100);
+  if (!(amount > 0)) fail(400, "Jumlah tidak sah");
+  const heir = check.oneOf(body.payee, ["agent", "heir"] as const, "Dibayar kepada") === "heir";
+  const who = heir
+    ? `Waris: ${check.name(body, "payee_name", "Nama penerima", 100)} (${check.oneOf(body.relation, RELATIONS, "Hubungan")}, IC ${check.ic(body, "payee_ic")})`
+    : "Dibayar kepada agent sendiri";
+  const note = check.optional(body, "note", 200);
+  const bank = [check.name(body, "bank_name", "Nama bank", 60), check.text(body, "bank_account", "No. akaun", 30).replace(/\s/g, ""), check.name(body, "bank_holder", "Nama pemegang akaun", 100)];
+  const reference = check.text(body, "reference", "No. rujukan bayaran", 60);
+  const proof = check.text(body, "proof_key", "Gambar dokumen", 120);
+  if (!(await stored(c.env, user.company_id!, [proof]))) fail(400, "Gambar dokumen tidak sah atau belum dimuat naik");
+  const row = await c.env.DB.prepare(
+    `INSERT INTO withdrawals (company_id, agent_id, amount_sen, bank_name, bank_account, bank_holder, status, reference, handled_by, handled_at, payee_note, proof_key)
+     SELECT ?, ?, ?, ?, ?, ?, 'paid', ?, ?, datetime('now'), ?, ? WHERE (${balanceSql(agent.id)}) >= ? RETURNING id`,
+  )
+    .bind(user.company_id, agent.id, amount, ...bank, reference, user.id, note ? `${who} · ${note}` : who, proof, amount)
+    .first();
+  if (!row) fail(400, "Jumlah melebihi baki agent");
   return c.json(row);
 });
 

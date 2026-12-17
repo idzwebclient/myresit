@@ -5,6 +5,7 @@ import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLE_LABEL, type Role, STATES } fro
 import { api, peek, type Branch, fileUrl, type Me, type Person } from "../api";
 import { useFeature } from "../features";
 import ChangeRequests from "../ChangeRequests";
+import PayBalance from "../PayBalance";
 import { Icon } from "../icons";
 import { Avatar, Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast } from "../ui";
 
@@ -297,6 +298,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
               </figure>
             )}
           </div>
+          {view.role === "agent" && actor === "hq" && <PayBalance agentId={view.id} agentName={view.name} company={company} />}
           {canManage && (
             <div className="reset">
               <h3>Ubah maklumat</h3>

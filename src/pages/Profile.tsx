@@ -2,9 +2,11 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { type Heir, MAX_HEIRS, RELATIONS } from "../../shared/heirs";
 import { ROLE_LABEL } from "../../shared/roles";
-import { api, type Me } from "../api";
+import { api, type Me, upload } from "../api";
+import Camera from "../Camera";
+import { shrink } from "../image";
 import { Icon } from "../icons";
-import { Avatar, Field, PageHead, PhotoField, Select, useToast } from "../ui";
+import { Avatar, Field, PageHead, Select, useToast } from "../ui";
 
 type Change = { id: number; name: string; phone: string; reason: string; status: "pending" | "approved" | "rejected"; remark: string; created_at: string; decided_at: string | null; decided_name: string | null };
 
@@ -166,7 +168,24 @@ export default function Profile({ me, onLogout, onChanged }: { me: Me; onLogout:
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [error, setError] = useState("");
+  const [shooting, setShooting] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const toast = useToast();
+
+  async function savePhoto(file: Blob) {
+    setShooting(false);
+    setUploading(true);
+    try {
+      const key = await upload(await shrink(file), null, "self");
+      await api("/photo", { method: "PUT", body: { photo_key: key } });
+      toast("Gambar profil dikemas kini");
+      onChanged();
+    } catch (err) {
+      toast((err as Error).message);
+    } finally {
+      setUploading(false);
+    }
+  }
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -184,12 +203,27 @@ export default function Profile({ me, onLogout, onChanged }: { me: Me; onLogout:
   return (
     <section>
       <PageHead title="Profil" />
-      <div className="card profile">
-        <Avatar name={me.user.name} src={me.user.photo_key} size={64} />
-        <div>
-          <h3>{me.user.name}</h3>
-          <span className={`pill role-${me.user.role}`}>{ROLE_LABEL[me.user.role]}</span>
+      <div className="card">
+        <div className="profile">
+          <button type="button" className={uploading ? "me-photo busy" : "me-photo"} onClick={() => setShooting(true)} disabled={uploading || shooting} aria-label="Tukar gambar profil">
+            <Avatar name={me.user.name} src={me.user.photo_key} size={84} />
+            <span className="me-photo-badge">
+              <Icon name="camera" size={16} />
+            </span>
+          </button>
+          <div>
+            <h3>{me.user.name}</h3>
+            <span className={`pill role-${me.user.role}`}>{ROLE_LABEL[me.user.role]}</span>
+            <button type="button" className="link-btn" onClick={() => setShooting(true)} disabled={uploading || shooting}>
+              {uploading ? "Memuat naik…" : me.user.photo_key ? "Tukar gambar" : "Tambah gambar"}
+            </button>
+          </div>
         </div>
+        {shooting && (
+          <div className="me-camera">
+            <Camera shot="face" onCapture={savePhoto} onCancel={() => setShooting(false)} />
+          </div>
+        )}
       </div>
       <div className="card">
         <dl className="facts">
@@ -197,6 +231,8 @@ export default function Profile({ me, onLogout, onChanged }: { me: Me; onLogout:
           <dd>
             <span className="code">{me.user.code ?? "—"}</span>
           </dd>
+          <dt>No. IC</dt>
+          <dd className="mono">{me.user.ic_no || "—"}</dd>
           <dt>Telefon</dt>
           <dd className="mono">{me.user.phone}</dd>
           {me.company && (
@@ -212,24 +248,6 @@ export default function Profile({ me, onLogout, onChanged }: { me: Me; onLogout:
             </>
           )}
         </dl>
-      </div>
-      <div className="card">
-        <h2>Gambar profil</h2>
-        <PhotoField
-          label="Gambar muka"
-          value={me.user.photo_key ?? ""}
-          shot="face"
-          self
-          onChange={async (key) => {
-            try {
-              await api("/photo", { method: "PUT", body: { photo_key: key } });
-              toast("Gambar profil dikemas kini");
-              onChanged();
-            } catch (e) {
-              toast((e as Error).message);
-            }
-          }}
-        />
       </div>
       {me.user.role === "agent" && <Heirs />}
       <ChangeDetails me={me} onChanged={onChanged} />
