@@ -68,7 +68,8 @@ receipts.post("/", async (c) => {
   const address = check.optional(customerBody, "address");
 
   const rawItems = Array.isArray(body.items) ? (body.items as Record<string, unknown>[]) : [];
-  if (!rawItems.length || rawItems.length > 20) fail(400, "Masukkan sekurang-kurangnya satu barang");
+  if (!rawItems.length) fail(400, "Masukkan sekurang-kurangnya satu barang");
+  if (rawItems.length > 8) fail(400, "Maksimum 8 barang satu resit");
   const items = rawItems.map((item) => {
     const metal = check.oneOf(item.metal, METALS, "Jenis logam");
     const weight = Math.round(Number(item.weight_g) * 100) / 100;
@@ -94,7 +95,7 @@ receipts.post("/", async (c) => {
     ? [check.text(body, "bank_name", "Nama bank", 60), check.text(body, "bank_account", "No. akaun", 30).replace(/\s/g, ""), check.text(body, "bank_holder", "Nama pemegang akaun", 100)]
     : ["", "", ""];
 
-  const keys = ["item_key", "ic_key", "video_key"].map((k, i) => check.text(body, k, ["Gambar barang", "Gambar IC", "Video akuan"][i], 120));
+  const keys = ["item_key", "ic_key", "video_key", "still_key"].map((k, i) => check.text(body, k, ["Gambar barang", "Gambar IC", "Video akuan", "Gambar video akuan"][i], 120));
   if (keys.some((k) => !k.startsWith(`c${company}/`))) fail(400, "Fail bukti tidak sah");
 
   const db = c.env.DB;
@@ -120,8 +121,8 @@ receipts.post("/", async (c) => {
       .prepare(
         `INSERT INTO receipts (company_id, branch_id, staff_id, customer_id, agent_id, recruiter_id, kind, gold_g, suasa_g, silver_g,
            value_sen, redeem_sen, loan_sen, paid_sen, cash_sen, transfer_sen, bank_name, bank_account, bank_holder,
-           institution, commission_sen, override_sen, item_key, ic_key, video_key, note, token, number)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+           institution, commission_sen, override_sen, item_key, ic_key, video_key, still_key, note, token, number)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
            (SELECT co.code || b.code || '-' || printf('%06d', b.receipt_seq) FROM branches b JOIN companies co ON co.id = b.company_id WHERE b.id = ?))`,
       )
       .bind(
@@ -144,7 +145,7 @@ export async function receiptDetail(db: D1Database, where: string, ...args: unkn
     .prepare(
       `SELECT r.id, r.number, r.kind, r.gold_g, r.suasa_g, r.silver_g, r.value_sen, r.redeem_sen, r.loan_sen, r.paid_sen,
          r.cash_sen, r.transfer_sen, r.bank_name, r.bank_account, r.bank_holder, r.institution, r.commission_sen,
-         r.item_key, r.ic_key, r.video_key, r.note, r.token, r.sent_customer_at, r.sent_agent_at,
+         r.item_key, r.ic_key, r.video_key, r.still_key, r.note, r.token, r.sent_customer_at, r.sent_agent_at,
          datetime(r.created_at, '+8 hours') AS created_at,
          co.name AS company, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state,

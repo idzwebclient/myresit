@@ -19,3 +19,10 @@ export function addDays(iso: string, days: number) {
   d.setUTCDate(d.getUTCDate() + days);
   return d.toISOString().slice(0, 10);
 }
+
+const fullDay = new Intl.DateTimeFormat("ms-MY", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const clockTime = new Intl.DateTimeFormat("ms-MY", { hour: "numeric", minute: "2-digit", hour12: true, timeZone: "UTC" });
+const stamp = (local: string) => new Date(`${local.replace(" ", "T")}Z`);
+
+export const dateOf = (local: string) => fullDay.format(stamp(local));
+export const timeOf = (local: string) => clockTime.format(stamp(local));

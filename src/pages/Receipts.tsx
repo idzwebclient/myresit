@@ -43,6 +43,7 @@ const EMPTY = {
   item_key: "",
   ic_key: "",
   video_key: "",
+  still_key: "",
 };
 
 const toSen = (value: string) => Math.round((Number(value) || 0) * 100);
@@ -97,7 +98,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     cash >= 0 &&
     transfer >= 0 &&
     (transfer === 0 || (!!form.bank_name.trim() && !!form.bank_account.trim() && !!form.bank_holder.trim()));
-  const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key;
+  const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key && !!form.still_key;
 
   const script = `Saya, ${form.name || "(nama)"}, No. IC ${form.ic_no || "(IC)"}, mengaku barang ini milik saya yang sah dan bukan barang curi. Saya bersetuju menjual barang ini dengan harga ${rm(value)}${redeem ? `, termasuk tebus surat pajak ${rm(redeem)}` : ""}.`;
 
@@ -272,9 +273,11 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                         </div>
                       </fieldset>
                     ))}
-                    <button type="button" className="btn ghost wide" onClick={() => setForm((f) => ({ ...f, items: [...f.items, newItem()] }))}>
-                      <Icon name="plus" size={18} /> Tambah barang
-                    </button>
+                    {form.items.length < 8 && (
+                      <button type="button" className="btn ghost wide" onClick={() => setForm((f) => ({ ...f, items: [...f.items, newItem()] }))}>
+                        <Icon name="plus" size={18} /> Tambah barang
+                      </button>
+                    )}
 
                     {form.kind === "pajak" && (
                       <div className="grid-2">
@@ -333,7 +336,13 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                       <PhotoField label="Gambar barang" value={form.item_key} onChange={set("item_key")} company={company} shot="item" />
                       <PhotoField label="Gambar IC customer" value={form.ic_key} onChange={set("ic_key")} company={company} shot="ic" />
                     </div>
-                    <VideoField label="Video akuan (kamera depan)" value={form.video_key} onChange={set("video_key")} company={company} script={script} />
+                    <VideoField
+                      label="Video akuan (kamera depan)"
+                      value={{ video: form.video_key, still: form.still_key }}
+                      onChange={(k) => setForm((f) => ({ ...f, video_key: k.video, still_key: k.still }))}
+                      company={company}
+                      script={script}
+                    />
                     <Field label="Catatan / lokasi (pilihan)" value={form.note} onChange={set("note")} />
                   </>
                 ),
@@ -385,6 +394,14 @@ function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: b
               <span className={r.sent_customer_at ? "pill ok" : "pill warn"}>Customer: {r.sent_customer_at ? "sudah hantar" : "belum hantar"}</span>
               {r.agent_phone && <span className={r.sent_agent_at ? "pill ok" : "pill warn"}>Agent: {r.sent_agent_at ? "sudah hantar" : "belum hantar"}</span>}
             </p>
+          )}
+          {r.video_key && (
+            <details className="play no-print">
+              <summary>
+                <Icon name="video" size={18} /> Main video akuan
+              </summary>
+              <video src={fileUrl(r.video_key)} controls playsInline preload="none" />
+            </details>
           )}
           <ReceiptView r={r} media={(kind) => fileUrl(kind === "logo" ? r.logo_key : r[`${kind}_key`])} />
         </>

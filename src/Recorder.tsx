@@ -7,10 +7,11 @@ const MAX_SECONDS = 90;
 const TYPES = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function Recorder({ script, onDone, onClose }: { script: string; onDone: (blob: Blob) => void; onClose: () => void }) {
+export default function Recorder({ script, onDone, onClose }: { script: string; onDone: (video: Blob, still: Blob) => void; onClose: () => void }) {
   const { video, stream, error } = useCamera("user", true);
   const stage = useSize<HTMLDivElement>();
   const recorder = useRef<MediaRecorder | null>(null);
+  const still = useRef<Promise<Blob> | null>(null);
   const [seconds, setSeconds] = useState(0);
   const [recording, setRecording] = useState(false);
   const [clip, setClip] = useState<{ blob: Blob; url: string } | null>(null);
@@ -22,8 +23,19 @@ export default function Recorder({ script, onDone, onClose }: { script: string; 
   }, [recording]);
 
   useEffect(() => {
+    if (recording && seconds === 2) still.current = snap();
     if (seconds >= MAX_SECONDS) stop();
   }, [seconds]);
+
+  function snap() {
+    const v = video.current!;
+    const scale = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(v.videoWidth * scale);
+    canvas.height = Math.round(v.videoHeight * scale);
+    canvas.getContext("2d")!.drawImage(v, 0, 0, canvas.width, canvas.height);
+    return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Gagal ambil gambar video"))), "image/jpeg", 0.85));
+  }
 
   function start() {
     const chunks: Blob[] = [];
@@ -36,11 +48,13 @@ export default function Recorder({ script, onDone, onClose }: { script: string; 
     };
     rec.start(1000);
     recorder.current = rec;
+    still.current = null;
     setSeconds(0);
     setRecording(true);
   }
 
   function stop() {
+    still.current ??= snap();
     if (recorder.current?.state === "recording") recorder.current.stop();
     setRecording(false);
   }
@@ -79,7 +93,7 @@ export default function Recorder({ script, onDone, onClose }: { script: string; 
             <button type="button" className="btn ghost dark" onClick={again}>
               Rakam semula
             </button>
-            <button type="button" className="btn gold" onClick={() => onDone(clip.blob)}>
+            <button type="button" className="btn gold" onClick={async () => onDone(clip.blob, await still.current!)}>
               <Icon name="check" size={18} /> Guna video
             </button>
           </>

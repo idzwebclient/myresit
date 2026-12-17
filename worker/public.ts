@@ -6,7 +6,7 @@ import { receiptDetail } from "./receipts";
 
 const pub = new Hono<App>();
 
-const KEYS = { item: "item_key", ic: "ic_key", video: "video_key", logo: "logo_key" } as const;
+const KEYS = { item: "item_key", ic: "ic_key", still: "still_key", logo: "logo_key" } as const;
 
 pub.get("/r/:token", async (c) => {
   const receipt: Record<string, unknown> = await receiptDetail(c.env.DB, "r.token = ?", c.req.param("token"));

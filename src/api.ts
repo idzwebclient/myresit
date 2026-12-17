@@ -99,6 +99,7 @@ export type ReceiptDetail = {
   item_key: string;
   ic_key: string;
   video_key: string;
+  still_key: string | null;
   note: string;
   token: string;
   sent_customer_at: string | null;

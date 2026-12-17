@@ -101,17 +101,18 @@ export function PhotoField({ label, value, onChange, company, shot }: { label: s
   );
 }
 
-export function VideoField({ label, value, onChange, company, script }: { label: string; value: string; onChange: (key: string) => void; company: number; script: string }) {
+export function VideoField({ label, value, onChange, company, script }: { label: string; value: { video: string; still: string }; onChange: (keys: { video: string; still: string }) => void; company: number; script: string }) {
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
 
-  async function save(blob: Blob) {
+  async function save(video: Blob, still: Blob) {
     setOpen(false);
     setBusy(true);
     setError("");
     try {
-      onChange(await upload(blob, company));
+      const [v, s] = await Promise.all([upload(video, company), upload(still, company)]);
+      onChange({ video: v, still: s });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -120,19 +121,19 @@ export function VideoField({ label, value, onChange, company, script }: { label:
   }
 
   return (
-    <div className={`photo${value ? " filled" : ""}`}>
+    <div className={`photo${value.video ? " filled" : ""}`}>
       <span className="label">{label}</span>
       <button type="button" className="photo-btn" onClick={() => setOpen(true)} disabled={busy}>
         <span className="photo-box">
-          {value ? (
-            <video src={fileUrl(value)} muted playsInline preload="metadata" />
+          {value.still ? (
+            <img src={fileUrl(value.still)} alt={label} />
           ) : (
             <span className="photo-empty">
               <Icon name="video" size={28} />
               {busy ? "Memuat naik video…" : "Rakam video"}
             </span>
           )}
-          {value && (
+          {value.video && (
             <span className="photo-ok">
               <Icon name="check" size={14} /> Rakam semula
             </span>
