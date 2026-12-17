@@ -130,14 +130,14 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
   ]
     .filter(Boolean)
     .join(" · ");
-  const fileBase = `myrisit-${f.from}-hingga-${f.to}`;
+  const fileBase = `myresit-${f.from}-hingga-${f.to}`;
 
   async function claimsFile() {
     try {
       const query = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !["agent", "kind"].includes(k))).toString();
       const data = await api<ClaimRow[]>(`/reports/claims?${query}`);
       if (!data.length) return toast("Tiada tuntutan kos dalam tempoh ini");
-      save(new Blob([claimsCsv(data)], { type: "text/csv;charset=utf-8" }), `myrisit-kos-${f.from}-hingga-${f.to}.csv`);
+      save(new Blob([claimsCsv(data)], { type: "text/csv;charset=utf-8" }), `myresit-kos-${f.from}-hingga-${f.to}.csv`);
     } catch (e) {
       toast((e as Error).message);
     }

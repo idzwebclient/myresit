@@ -1,5 +1,5 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-const CACHE = "myrisit-9c";
+const CACHE = "myresit-9c";
 const SHELL = ["/", "/manifest.webmanifest", "/favicon.svg", "/icons/192.png"];
 
 self.addEventListener("install", (event) => {

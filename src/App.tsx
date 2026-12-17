@@ -159,7 +159,7 @@ function Shell() {
           <div className="side-brand">
             {brand?.logo_key ? <img src={fileUrl(brand.logo_key)} alt="" /> : <span className="mark"><Icon name="gem" size={20} /></span>}
             <span>
-              <b>{brand?.name ?? "myrisit"}</b>
+              <b>{brand?.name ?? "myresit"}</b>
               <small>Sistem Resit</small>
             </span>
           </div>

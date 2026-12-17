@@ -53,7 +53,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
     <section>
       <PageHead
         title="Syarikat"
-        subtitle={owner ? `${list.length} syarikat menggunakan myrisit` : "Maklumat ini dipaparkan pada letterhead resit"}
+        subtitle={owner ? `${list.length} syarikat menggunakan myresit` : "Maklumat ini dipaparkan pada letterhead resit"}
         action={
           owner && (
             <button className="btn primary" onClick={() => setOpen(true)}>

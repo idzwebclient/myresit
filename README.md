@@ -1,4 +1,4 @@
-# myrisit
+# myresit
 
 Sistem resit digital untuk kedai beli emas, suasa, perak dan surat pajak, dengan pengurusan syarikat, cawangan, staff dan agent.
 

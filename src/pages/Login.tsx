@@ -45,7 +45,7 @@ export default function Login({ setup, onDone }: { setup: boolean; onDone: () =>
       </div>
       <form className="auth-form" onSubmit={submit}>
         <span className="mark"><Icon name="gem" size={20} /></span>
-        <h1>{setup ? "Sediakan myrisit" : "Log masuk"}</h1>
+        <h1>{setup ? "Sediakan myresit" : "Log masuk"}</h1>
         <p className="muted">{setup ? "Daftar akaun Owner pertama untuk mula." : "Masukkan no. telefon dan kata laluan anda."}</p>
         {setup && (
           <>
@@ -60,7 +60,7 @@ export default function Login({ setup, onDone }: { setup: boolean; onDone: () =>
         <button className="btn primary wide" disabled={busy}>
           {busy ? "Sila tunggu…" : setup ? "Daftar Owner" : "Log masuk"}
         </button>
-        <small className="muted foot">© {new Date().getFullYear()} myrisit · Trulab Production</small>
+        <small className="muted foot">© {new Date().getFullYear()} myresit · Trulab Production</small>
       </form>
     </main>
   );
