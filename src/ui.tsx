@@ -1,6 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { type ReactNode, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { api, fileUrl } from "./api";
+import { Icon, type IconName } from "./icons";
 import { shrink } from "./image";
 
 type FieldProps = {
@@ -11,32 +12,27 @@ type FieldProps = {
   placeholder?: string;
   inputMode?: "numeric" | "tel" | "text";
   autoComplete?: string;
+  hint?: string;
 };
 
-export function Field({ label, value, onChange, type = "text", placeholder, inputMode, autoComplete }: FieldProps) {
+export function Field({ label, value, onChange, type = "text", placeholder, inputMode, autoComplete, hint }: FieldProps) {
   return (
     <label className="field">
-      <span>{label}</span>
-      <input
-        type={type}
-        value={value}
-        placeholder={placeholder}
-        inputMode={inputMode}
-        autoComplete={autoComplete}
-        onChange={(e) => onChange(e.target.value)}
-      />
+      <span className="label">{label}</span>
+      <input type={type} value={value} placeholder={placeholder} inputMode={inputMode} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} />
+      {hint && <small className="hint">{hint}</small>}
     </label>
   );
 }
 
 type Option = { value: string | number; label: string };
 
-export function Select({ label, value, onChange, options }: { label: string; value: string; onChange: (value: string) => void; options: Option[] }) {
+export function Select({ label, value, onChange, options, placeholder = "Pilih" }: { label: string; value: string; onChange: (value: string) => void; options: Option[]; placeholder?: string }) {
   return (
     <label className="field">
-      <span>{label}</span>
+      <span className="label">{label}</span>
       <select value={value} onChange={(e) => onChange(e.target.value)}>
-        <option value="">— Pilih —</option>
+        <option value="">{placeholder}</option>
         {options.map((o) => (
           <option key={o.value} value={o.value}>
             {o.label}
@@ -69,11 +65,19 @@ export function PhotoField({ label, value, onChange, company, kind }: { label: s
   }
 
   return (
-    <label className="photo">
-      <span>{label}</span>
-      <div className="photo-box">
-        {value ? <img src={fileUrl(value)} alt={label} /> : <em>{busy ? "Memuat naik…" : "Tekan untuk ambil gambar"}</em>}
-      </div>
+    <label className={`photo${value ? " filled" : ""}`}>
+      <span className="label">{label}</span>
+      <span className="photo-box">
+        {value ? (
+          <img src={fileUrl(value)} alt={label} />
+        ) : (
+          <span className="photo-empty">
+            <Icon name="camera" size={28} />
+            {busy ? "Memuat naik…" : "Ambil gambar"}
+          </span>
+        )}
+        {value && <span className="photo-ok"><Icon name="check" size={14} /> Tukar</span>}
+      </span>
       <input type="file" accept="image/*" capture={kind ? undefined : "environment"} hidden onChange={(e) => pick(e.target.files?.[0])} />
       {error && <small className="error">{error}</small>}
     </label>
@@ -103,42 +107,144 @@ export function Steps({ steps, onSubmit, submitLabel }: { steps: Step[]; onSubmi
 
   return (
     <div className="steps">
-      <ol className="steps-bar">
+      <ol className="stepper">
         {steps.map((s, i) => (
           <li key={s.title} className={i === index ? "on" : i < index ? "done" : ""}>
-            <b>{i + 1}</b>
-            {s.title}
+            <b>{i < index ? <Icon name="check" size={14} /> : i + 1}</b>
+            <span>{s.title}</span>
           </li>
         ))}
       </ol>
       <div className="steps-body">{steps[index].body}</div>
-      {error && <p className="error">{error}</p>}
-      <div className="row">
-        {index > 0 && (
-          <button type="button" className="ghost" onClick={() => setIndex(index - 1)}>
+      {error && <p className="alert">{error}</p>}
+      <div className="drawer-foot">
+        {index > 0 ? (
+          <button type="button" className="btn ghost" onClick={() => setIndex(index - 1)}>
             Kembali
           </button>
+        ) : (
+          <span />
         )}
-        <button type="button" disabled={!steps[index].ready || busy} onClick={next}>
-          {busy ? "Sila tunggu…" : last ? submitLabel : "Seterusnya"}
+        <button type="button" className="btn primary" disabled={!steps[index].ready || busy} onClick={next}>
+          {busy ? "Menyimpan…" : last ? submitLabel : "Seterusnya"}
+          {!last && <Icon name="chevron" size={16} />}
         </button>
       </div>
     </div>
   );
 }
 
-export function Sheet({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Drawer({ title, subtitle, onClose, children }: { title: string; subtitle?: string; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    addEventListener("keydown", onKey);
+    document.body.classList.add("locked");
+    return () => {
+      removeEventListener("keydown", onKey);
+      document.body.classList.remove("locked");
+    };
+  }, [onClose]);
+
   return (
-    <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
-      <div className="sheet-card">
-        <header>
-          <h2>{title}</h2>
-          <button type="button" className="ghost" onClick={onClose} aria-label="Tutup">
-            ✕
+    <div className="drawer" role="dialog" aria-modal="true" aria-label={title}>
+      <button type="button" className="drawer-scrim" aria-label="Tutup" onClick={onClose} />
+      <div className="drawer-panel">
+        <header className="drawer-head">
+          <div>
+            <h2>{title}</h2>
+            {subtitle && <p className="muted">{subtitle}</p>}
+          </div>
+          <button type="button" className="icon-btn" onClick={onClose} aria-label="Tutup">
+            <Icon name="close" />
           </button>
         </header>
-        {children}
+        <div className="drawer-body">{children}</div>
       </div>
     </div>
   );
 }
+
+export function PageHead({ title, subtitle, action }: { title: string; subtitle?: string; action?: ReactNode }) {
+  return (
+    <div className="page-head">
+      <div>
+        <h1>{title}</h1>
+        {subtitle && <p className="muted">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function Empty({ icon, title, text }: { icon: IconName; title: string; text?: string }) {
+  return (
+    <div className="empty">
+      <span className="empty-icon">
+        <Icon name={icon} size={26} />
+      </span>
+      <b>{title}</b>
+      {text && <p className="muted">{text}</p>}
+    </div>
+  );
+}
+
+export function Avatar({ name, src, size = 36 }: { name: string; src?: string | null; size?: number }) {
+  const initials = name
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w[0])
+    .join("")
+    .toUpperCase();
+  return src ? (
+    <img className="avatar" src={fileUrl(src)} alt="" width={size} height={size} loading="lazy" />
+  ) : (
+    <span className="avatar" style={{ width: size, height: size }}>
+      {initials}
+    </span>
+  );
+}
+
+export function Search({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder: string }) {
+  return (
+    <label className="search">
+      <Icon name="search" size={18} />
+      <input type="search" value={value} placeholder={placeholder} aria-label={placeholder} onChange={(e) => onChange(e.target.value)} />
+    </label>
+  );
+}
+
+export function Skeleton({ rows = 4 }: { rows?: number }) {
+  return (
+    <div className="card">
+      {Array.from({ length: rows }, (_, i) => (
+        <div key={i} className="skeleton" />
+      ))}
+    </div>
+  );
+}
+
+const ToastContext = createContext<(text: string) => void>(() => {});
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [items, setItems] = useState<{ id: number; text: string }[]>([]);
+  const push = useCallback((text: string) => {
+    const id = Date.now();
+    setItems((list) => [...list, { id, text }]);
+    setTimeout(() => setItems((list) => list.filter((t) => t.id !== id)), 3200);
+  }, []);
+  return (
+    <ToastContext value={push}>
+      {children}
+      <div className="toasts" role="status" aria-live="polite">
+        {items.map((t) => (
+          <div key={t.id} className="toast">
+            <Icon name="check" size={16} />
+            {t.text}
+          </div>
+        ))}
+      </div>
+    </ToastContext>
+  );
+}
+
+export const useToast = () => useContext(ToastContext);

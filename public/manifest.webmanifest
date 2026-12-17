@@ -1,0 +1,19 @@
+{
+  "name": "myrisit — Sistem Resit Kedai Emas",
+  "short_name": "myrisit",
+  "description": "Resit digital untuk kedai beli emas, suasa, perak dan surat pajak.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "lang": "ms",
+  "background_color": "#0c0d10",
+  "theme_color": "#0c0d10",
+  "categories": ["business", "finance", "productivity"],
+  "icons": [
+    { "src": "/icons/192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
