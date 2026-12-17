@@ -1,10 +1,10 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { useEffect, useState } from "react";
+import { type CSSProperties, useEffect, useState } from "react";
 import { CREATES, ROLE_LABEL } from "../../shared/roles";
 import { api, type Me, type Stats } from "../api";
 import type { Page } from "../App";
 import { addDays, count, grams, rm, today } from "../format";
-import { Icon, type IconName } from "../icons";
+import { Icon } from "../icons";
 import TrendChart from "../TrendChart";
 import { Empty, PageHead, Skeleton } from "../ui";
 
@@ -16,7 +16,7 @@ const PERIODS: { value: Period; label: string }[] = [
   { value: "7", label: "7 hari" },
   { value: "30", label: "30 hari" },
   { value: "month", label: "Bulan ini" },
-  { value: "custom", label: "Pilih tarikh" },
+  { value: "custom", label: "Tarikh" },
 ];
 
 function range(period: Period, custom: { from: string; to: string }) {
@@ -68,18 +68,23 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
   const showState = ["owner", "hq"].includes(role) && states.length > 1;
   const showBranch = ["owner", "hq", "partner"].includes(role) && branches.length > 1;
   const showStaff = ["owner", "hq", "partner", "manager"].includes(role) && staffs.length > 1;
+  const selects = [showState, showBranch, showStaff].filter(Boolean).length;
   const isAgent = role === "agent";
   const t = data?.totals;
 
-  const kpis: { label: string; value: string; note?: string; icon: IconName; hero?: boolean; show: boolean }[] = t
+  const average = t && t.count ? t.paid / t.count : 0;
+  const side: { label: string; value: string }[] = t
     ? [
-        { label: isAgent ? "Komisen saya" : "Jumlah belian", value: isAgent ? rm(t.commission) : rm(t.paid), note: `${count(t.count)} resit`, icon: "receipt", hero: true, show: true },
-        { label: "Emas", value: grams(t.gold), icon: "gem", show: true },
-        { label: "Suasa", value: grams(t.suasa), icon: "gem", show: true },
-        { label: "Perak", value: grams(t.silver), icon: "gem", show: true },
-        { label: "Tebus surat pajak", value: rm(t.redeem), note: `${count(t.pajak)} surat`, icon: "shield", show: !isAgent },
-        { label: "Komisen agent", value: rm(t.commission), note: "Dibayar oleh HQ", icon: "users", show: ["owner", "hq", "partner"].includes(role) },
-        { label: "Nilai belian customer", value: rm(t.value), icon: "receipt", show: isAgent },
+        { label: "Resit", value: count(t.count) },
+        isAgent ? { label: "Belian customer", value: rm(t.paid) } : { label: "Tebus pajak", value: rm(t.redeem) },
+        ["owner", "hq", "partner"].includes(role) ? { label: "Komisen", value: rm(t.commission) } : { label: "Purata resit", value: rm(average) },
+      ]
+    : [];
+  const metals = t
+    ? [
+        { label: "Emas", value: t.gold },
+        { label: "Suasa", value: t.suasa },
+        { label: "Perak", value: t.silver },
       ]
     : [];
 
@@ -120,33 +125,37 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
             <input type="date" aria-label="Hingga" value={custom.to} min={custom.from} onChange={(e) => setCustom({ ...custom, to: e.target.value })} />
           </div>
         )}
-        {showState && (
-          <select aria-label="Negeri" value={state} onChange={(e) => pickState(e.target.value)}>
-            <option value="">Semua negeri</option>
-            {states.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
-        )}
-        {showBranch && (
-          <select aria-label="Cawangan" value={branch} onChange={(e) => pickBranch(e.target.value)}>
-            <option value="">Semua cawangan</option>
-            {branches.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
-        )}
-        {showStaff && (
-          <select aria-label="Staff" value={staff} onChange={(e) => setStaff(e.target.value)}>
-            <option value="">Semua staff</option>
-            {staffs.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
+        {selects > 0 && (
+          <div className="filter-selects" style={{ "--cols": selects } as CSSProperties}>
+            {showState && (
+              <select aria-label="Negeri" value={state} onChange={(e) => pickState(e.target.value)}>
+                <option value="">Semua negeri</option>
+                {states.map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </select>
+            )}
+            {showBranch && (
+              <select aria-label="Cawangan" value={branch} onChange={(e) => pickBranch(e.target.value)}>
+                <option value="">Semua cawangan</option>
+                {branches.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {showStaff && (
+              <select aria-label="Staff" value={staff} onChange={(e) => setStaff(e.target.value)}>
+                <option value="">Semua staff</option>
+                {staffs.map(([id, name]) => (
+                  <option key={id} value={id}>
+                    {name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </div>
         )}
       </div>
 
@@ -154,19 +163,34 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
         <Skeleton rows={5} />
       ) : (
         <>
-          <div className="kpis">
-            {kpis
-              .filter((k) => k.show)
-              .map((k) => (
-                <div key={k.label} className={k.hero ? "kpi hero" : "kpi"}>
-                  <span className="kpi-label">
-                    <Icon name={k.icon} size={16} />
-                    {k.label}
-                  </span>
-                  <b className="kpi-value">{k.value}</b>
-                  {k.note && <small>{k.note}</small>}
+          <div className="hero">
+            <div className="hero-main">
+              <span className="hero-label">
+                <Icon name="receipt" size={16} />
+                {isAgent ? "Komisen saya" : "Jumlah belian"}
+              </span>
+              <b>{isAgent ? rm(t!.commission) : rm(t!.paid)}</b>
+            </div>
+            <dl className="hero-side">
+              {side.map((x) => (
+                <div key={x.label}>
+                  <dt>{x.label}</dt>
+                  <dd>{x.value}</dd>
                 </div>
               ))}
+            </dl>
+          </div>
+
+          <div className="metals">
+            {metals.map((m) => (
+              <div key={m.label} className="metal">
+                <span className="kpi-label">
+                  <Icon name="gem" size={16} />
+                  {m.label}
+                </span>
+                <b className="kpi-value">{grams(m.value)}</b>
+              </div>
+            ))}
           </div>
 
           <div className="card">
@@ -214,10 +238,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
                         {tab === "staff" && <td>{r.branch}</td>}
                         <td className="r">{count(r.count)}</td>
                         <td className="r">
-                          <span className="share">
-                            {rm(r.paid)}
-                            <i style={{ width: `${(r.paid / Math.max(1, data.totals.paid)) * 100}%` }} />
-                          </span>
+                          {rm(r.paid)}
                         </td>
                         <td className="r">{grams(r.gold)}</td>
                         <td className="r">{grams(r.suasa)}</td>
