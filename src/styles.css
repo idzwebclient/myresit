@@ -2054,118 +2054,136 @@ a.btn {
   inset: 0 auto auto 0;
   display: flex;
   flex-direction: column;
+  gap: 14px;
   width: 794px;
   height: 1123px;
+  padding: 36px 52px 28px;
   overflow: hidden;
-  background: #fffdf7;
-  color: #111827;
+  background: #fff;
+  color: #1f2937;
   font-size: 12px;
-  line-height: 1.4;
+  line-height: 1.45;
   transform-origin: 0 0;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 12%), 0 8px 24px rgb(0 0 0 / 6%);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%), 0 12px 32px rgb(0 0 0 / 6%);
 }
 
-.lh {
-  display: grid;
-  justify-items: center;
-  gap: 2px;
-  padding: 16px 40px 12px;
-  background: #141414;
-  border-bottom: 4px solid var(--gold);
-  color: #f3f4f6;
-  text-align: center;
+.doc dl,
+.doc dd,
+.doc figure,
+.doc p,
+.doc h3 {
+  margin: 0;
 }
 
-.lh img,
-.lh .mark {
+.doc dt,
+.doc h3,
+.doc th,
+.doc figcaption,
+.doc-id small {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.doc-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 24px;
+  padding-bottom: 14px;
+  border-bottom: 2px solid var(--gold);
+}
+
+.doc-brand {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.doc-brand img,
+.doc-brand .mark {
   display: grid;
   place-items: center;
-  height: 54px;
-  max-width: 200px;
+  width: 58px;
+  height: 58px;
   object-fit: contain;
-  color: var(--gold-2);
+  border-radius: 12px;
 }
 
-.lh b {
-  margin-top: 4px;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 26px;
-  font-weight: 400;
-  color: var(--gold-2);
+.doc-brand div,
+.doc-id {
+  display: grid;
+  gap: 1px;
 }
 
-.lh small {
-  font-size: 11.5px;
-}
-
-.doc-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-  padding: 14px 40px 10px;
-}
-
-.doc h1 {
-  justify-self: center;
-  margin: 0 auto 2px;
-  padding-bottom: 6px;
-  border-bottom: 2px solid var(--gold);
-  font-family: Georgia, "Times New Roman", serif;
+.doc-brand b {
   font-size: 19px;
-  letter-spacing: 0.32em;
-  text-transform: uppercase;
-  color: var(--gold-ink);
+  letter-spacing: -0.01em;
+  color: #111827;
 }
 
-.doc h2 {
-  margin: 2px 0 -4px;
-  font-family: Georgia, "Times New Roman", serif;
+.doc-brand small {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.doc-id {
+  text-align: right;
+}
+
+.doc-id b {
+  font-size: 22px;
+  color: #111827;
+}
+
+.doc-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.doc-meta > div {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  padding: 0 16px;
+  border-left: 1px solid #e5e7eb;
+}
+
+.doc-meta > div:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+
+.doc-meta dd {
   font-size: 12.5px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: var(--gold-ink);
+  font-weight: 600;
+  color: #111827;
 }
 
-.doc .box {
-  margin: 0;
-  padding: 8px 14px;
-  background: #fff;
-  border: 1px solid #e7dcc0;
-  border-radius: 6px;
-}
-
-.doc .box span,
-.doc-customer span {
-  display: block;
-  font-size: 9.5px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--gold-ink);
-}
-
-.doc .box b {
-  font-size: 13px;
-}
-
-.doc-boxes {
+.doc-party {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
+  padding: 14px 18px;
+  background: #f9fafb;
+  border-radius: 10px;
 }
 
-.doc-customer {
+.doc-party dl {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px 16px;
+  gap: 10px 20px;
 }
 
-.doc-customer .wide {
-  grid-column: 1 / -1;
+.doc-party dl > div {
+  display: grid;
+  gap: 1px;
 }
 
-.doc-customer b {
+.doc-party dd {
+  font-weight: 600;
+  color: #111827;
   overflow-wrap: anywhere;
 }
 
@@ -2176,83 +2194,114 @@ a.btn {
 }
 
 .doc-items th {
-  padding: 6px 10px;
-  background: #1c1c1c;
-  color: var(--gold-2);
-  font-size: 11px;
+  padding: 0 0 6px;
+  border-bottom: 1px solid #d1d5db;
   text-align: left;
 }
 
 .doc-items td {
-  padding: 3px 10px;
-  border-bottom: 1px solid #ece4cf;
+  padding: 5px 0;
+  border-bottom: 1px solid #f0f1f3;
 }
 
 .doc-items .r {
   text-align: right;
 }
 
-.doc-money {
-  display: grid;
-  grid-template-columns: 1.25fr 1fr;
-  gap: 10px;
-  align-items: stretch;
+.doc-items tfoot td {
+  padding-top: 7px;
+  border-bottom: 0;
+  font-weight: 700;
+  color: #111827;
 }
 
-.doc-money dl {
+.doc-n {
+  display: inline-block;
+  width: 22px;
+  color: #9ca3af;
+}
+
+.doc-pay {
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-content: center;
-  gap: 3px 16px;
+  grid-template-columns: 1fr 300px;
+  gap: 32px;
+  align-items: start;
+}
+
+.doc-info {
+  display: grid;
+  grid-template-columns: 110px 1fr;
+  gap: 6px 12px;
+}
+
+.doc-info dd {
+  font-weight: 600;
+  color: #111827;
+}
+
+.doc-sum {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 5px 16px;
   font-variant-numeric: tabular-nums;
 }
 
-.doc-money dd {
-  margin: 0;
+.doc-sum dt,
+.doc-info dt {
+  font-size: 11px;
+  letter-spacing: 0;
+  text-transform: none;
+  color: #4b5563;
+}
+
+.doc-sum dd {
   text-align: right;
+  font-weight: 600;
+}
+
+.doc-due {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 6px;
+  padding: 10px 14px;
+  background: var(--gold-soft);
+  border-radius: 8px;
+  color: #111827;
+}
+
+.doc-due span {
   font-weight: 700;
 }
 
-.doc-total {
-  display: grid;
-  align-content: center;
-  justify-items: end;
-  gap: 4px;
-  padding: 12px 18px;
-  background: #141414;
-  border-radius: 6px;
-}
-
-.doc-total span {
-  font-size: 10px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--gold-2);
-}
-
-.doc-total b {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 28px;
-  color: var(--gold-2);
+.doc-due b {
+  font-size: 18px;
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
 }
 
 .doc-proof {
   flex: 1 1 0;
-  min-height: 130px;
-  max-height: 230px;
+  min-height: 0;
   display: grid;
-  grid-template-columns: 4fr 4fr 2fr;
-  gap: 12px;
-  padding: 0 24px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 8px;
+}
+
+.doc-proof > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  min-height: 0;
+  max-height: 290px;
 }
 
 .doc-proof figure {
   display: grid;
   grid-template-rows: minmax(0, 1fr) auto;
-  gap: 4px;
+  gap: 5px;
   min-height: 0;
-  margin: 0;
 }
 
 .doc-proof img,
@@ -2262,9 +2311,8 @@ a.btn {
   height: 100%;
   min-height: 0;
   object-fit: cover;
-  background: #f3efe3;
-  border: 1px dashed var(--gold);
-  border-radius: 6px;
+  background: #f3f4f6;
+  border-radius: 8px;
 }
 
 .doc-missing {
@@ -2281,80 +2329,48 @@ a.btn {
 
 .doc-still i {
   position: absolute;
-  top: 38%;
-  left: 50%;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  border: 2px solid var(--gold-2);
-  border-radius: 50%;
-  background: rgb(0 0 0 / 55%);
-  color: var(--gold-2);
-  transform: translate(-50%, -50%);
-}
-
-.doc-still em {
-  position: absolute;
-  inset: auto 0 0;
-  padding: 4px;
-  background: rgb(0 0 0 / 70%);
-  border-radius: 0 0 6px 6px;
-  font-size: 8.5px;
-  font-style: normal;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-align: center;
-  text-transform: uppercase;
-  color: var(--gold-2);
-}
-
-.doc-proof figcaption {
+  left: 8px;
+  bottom: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgb(17 24 39 / 75%);
   font-size: 9.5px;
-  letter-spacing: 0.1em;
-  text-align: center;
-  text-transform: uppercase;
-  color: var(--gold-ink);
+  font-style: normal;
+  font-weight: 600;
+  color: #fff;
+}
+
+.doc-end {
+  display: grid;
+  gap: 10px;
 }
 
 .doc-sign {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 60px;
-  margin-top: auto;
-  padding-top: 10px;
-  text-align: center;
+  gap: 56px;
 }
 
 .doc-sign div {
   display: grid;
+  margin-top: 24px;
   padding-top: 6px;
-  border-top: 1px solid #111827;
+  border-top: 1px solid #9ca3af;
 }
 
 .doc-sign small {
   font-size: 10.5px;
-  color: var(--gold-ink);
+  color: #6b7280;
 }
 
-.doc-note {
-  margin: 0;
+.doc-end p {
+  padding-top: 10px;
+  border-top: 1px solid #e5e7eb;
   font-size: 9.5px;
-  text-align: center;
-  color: #4b5563;
-}
-
-.doc-foot {
-  padding: 9px 40px;
-  background: #141414;
-  border-top: 3px solid var(--gold);
-  font-size: 11px;
-  text-align: center;
-  color: #e5e7eb;
-}
-
-.doc-foot b {
-  color: var(--gold-2);
+  color: #6b7280;
 }
 
 @page {
