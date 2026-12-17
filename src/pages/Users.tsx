@@ -3,13 +3,15 @@ import { useEffect, useState } from "react";
 import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLE_LABEL, type Role, STATES } from "../../shared/roles";
 import { api, type Branch, fileUrl, type Me, type Person } from "../api";
 import { useFeature } from "../features";
+import ChangeRequests from "../ChangeRequests";
 import { Icon } from "../icons";
 import { Avatar, Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast } from "../ui";
 
 const MANAGES: Partial<Record<Role, Role[]>> = {
-  owner: ["hq"],
+  owner: ["hq", "partner", "manager", "staff", "agent"],
   hq: ["partner", "manager", "staff", "agent"],
   partner: ["manager", "staff", "agent"],
+  manager: ["staff"],
 };
 
 const EMPTY = { name: "", ic_no: "", phone: "", photo_key: "", ic_key: "", role: "", state: "", branch_id: "", recruited_by: "", password: "" };
@@ -119,6 +121,8 @@ export default function Users({ me, company }: { me: Me; company: number }) {
           </p>
         </div>
       )}
+
+      {!isAgent && <ChangeRequests company={company} onDecided={load} />}
 
       <div className="toolbar">
         <Search value={query} onChange={setQuery} placeholder="Cari nama, telefon atau IC" />
@@ -243,7 +247,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
               </button>
             </div>
           )}
-          {canManage && (
+          {canManage && ["owner", "hq", "partner"].includes(actor) && (
             <div className="reset">
               <h3>Status akaun</h3>
               <p className="muted">

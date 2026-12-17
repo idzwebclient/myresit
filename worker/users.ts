@@ -2,7 +2,7 @@
 import { type Context, Hono } from "hono";
 import { makeCode } from "../shared/codes";
 import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLES, STATES } from "../shared/roles";
-import { type App, fail, hashPassword } from "./auth";
+import { type App, fail, hashPassword, type User } from "./auth";
 import * as check from "./check";
 import { enabled } from "./features";
 import { companyFor } from "./scope";
@@ -95,27 +95,29 @@ users.post("/", async (c) => {
 });
 
 const MANAGES: Record<string, string[]> = {
-  owner: ["hq"],
+  owner: ["hq", "partner", "manager", "staff", "agent"],
   hq: ["partner", "manager", "staff", "agent"],
   partner: ["manager", "staff", "agent"],
+  manager: ["staff"],
 };
 
-type Target = { id: number; role: string; company_id: number | null; state: string | null; branch_id: number | null; partner_id: number | null };
+const DEACTIVATES = ["owner", "hq", "partner"];
+
+export type Target = { id: number; active: number; role: string; company_id: number | null; state: string | null; branch_id: number | null; partner_id: number | null };
+
+export const TARGET = "SELECT u.id, u.active, u.role, u.company_id, u.state, u.branch_id, b.partner_id FROM users u LEFT JOIN branches b ON b.id = u.branch_id";
+
+export function manages(actor: User, target: Target) {
+  if (!MANAGES[actor.role]?.includes(target.role)) return false;
+  if (actor.role !== "owner" && target.company_id !== actor.company_id) return false;
+  if (actor.role === "partner") return target.role === "agent" ? target.state === actor.state : target.partner_id === actor.id;
+  if (actor.role === "manager") return target.branch_id === actor.branch_id;
+  return true;
+}
 
 async function managed(c: Context<App>) {
-  const actor = c.get("user");
-  const allowed = MANAGES[actor.role];
-  if (!allowed) fail(403, "Anda tidak boleh urus pengguna lain");
-  const target = await c.env.DB.prepare(
-    "SELECT u.id, u.role, u.company_id, u.state, u.branch_id, b.partner_id FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = ?",
-  )
-    .bind(Number(c.req.param("id")))
-    .first<Target>();
-  if (!target || !allowed.includes(target.role)) fail(403, "Anda tidak boleh urus pengguna ini");
-  if (actor.role !== "owner" && target.company_id !== actor.company_id) fail(403, "Anda tidak boleh urus pengguna ini");
-  if (actor.role === "partner" && (target.role === "agent" ? target.state !== actor.state : target.partner_id !== actor.id)) {
-    fail(403, "Pengguna ini bukan di bawah anda");
-  }
+  const target = await c.env.DB.prepare(`${TARGET} WHERE u.id = ?`).bind(Number(c.req.param("id"))).first<Target>();
+  if (!target || !manages(c.get("user"), target)) fail(403, "Anda tidak boleh urus pengguna ini");
   return target;
 }
 
@@ -125,6 +127,7 @@ users.patch("/:id", async (c) => {
   const name = check.name(body, "name", "Nama");
   const phone = check.phone(body);
   const active = body.active === false ? 0 : 1;
+  if (active !== target.active && !DEACTIVATES.includes(c.get("user").role)) fail(403, "Hanya HQ atau partner boleh ubah status akaun");
   if (await c.env.DB.prepare("SELECT 1 FROM users WHERE phone = ? AND id != ?").bind(phone, target.id).first()) fail(409, "No. telefon sudah didaftarkan");
   if (active && target.role === "manager") {
     const taken = await c.env.DB.prepare("SELECT 1 FROM users WHERE branch_id = ? AND role = 'manager' AND active = 1 AND id != ?").bind(target.branch_id, target.id).first();

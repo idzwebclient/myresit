@@ -184,7 +184,7 @@ function Shell() {
         {current === "earnings" && <Earnings me={me} />}
         {current === "payouts" && me.user.company_id && <Payouts company={me.user.company_id} />}
         {current === "settings" && me.user.company_id && <Settings company={me.user.company_id} />}
-        {current === "profile" && <Profile me={me} onLogout={logout} />}
+        {current === "profile" && <Profile me={me} onLogout={logout} onChanged={boot} />}
         {needsCompany && !company && (
           <div className="card notice">
             <b>Belum ada syarikat</b>

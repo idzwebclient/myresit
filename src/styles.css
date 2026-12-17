@@ -3587,3 +3587,41 @@ a.btn {
   color: var(--muted);
   font-size: 0.8125rem;
 }
+
+.changes ul {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.changes li {
+  display: grid;
+  gap: 10px;
+  padding: 14px 0;
+  border-top: 1px solid var(--line-2);
+}
+
+.change-who {
+  display: grid;
+  gap: 2px;
+}
+
+.change-who small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.change-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.change-actions label {
+  flex: 1 1 220px;
+  margin: 0;
+}
