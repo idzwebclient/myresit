@@ -51,3 +51,15 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
 }
 
 export const fileUrl = (key: string | null) => (key ? `/api/files/${key}` : "");
+
+type Sums = { count: number; paid: number; gold: number; suasa: number; silver: number };
+export type StatRow = Sums & { id?: number; name: string; code?: string; state?: string; manager?: string | null; role?: Role; branch?: string };
+
+export type Stats = {
+  totals: Sums & { value: number; redeem: number; pajak: number; commission: number };
+  trend: { day: string; paid: number; count: number }[];
+  states: StatRow[];
+  branches: StatRow[];
+  staff: StatRow[];
+  options: { state: string; branch_id: number; branch_name: string; staff_id: number; staff_name: string }[];
+};

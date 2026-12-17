@@ -6,6 +6,7 @@ import branches from "./branches";
 import companies from "./companies";
 import files from "./files";
 import session from "./session";
+import stats from "./stats";
 import users from "./users";
 
 const app = new Hono<App>().basePath("/api");
@@ -21,9 +22,11 @@ app.route("/files", files);
 app.use("/companies/*", requireUser);
 app.use("/branches/*", requireUser);
 app.use("/users/*", requireUser);
+app.use("/stats/*", requireUser);
 app.route("/companies", companies);
 app.route("/branches", branches);
 app.route("/users", users);
+app.route("/stats", stats);
 
 app.notFound((c) => c.json({ error: "Tidak dijumpai" }, 404));
 app.onError((err, c) => {
