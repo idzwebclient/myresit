@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Feature } from "../shared/features";
-import { ROLE_LABEL } from "../shared/roles";
+import { isGlobal, ROLE_LABEL } from "../shared/roles";
 import { api, type Company, fileUrl, type Me, type Session, SIGNED_OUT } from "./api";
 import { Features } from "./features";
 import { Icon, type IconName } from "./icons";
@@ -49,11 +49,11 @@ const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (m
   { page: "earnings", label: "Pendapatan", icon: "wallet", show: (me) => me.user.role === "agent" },
   { page: "claims", label: "Tuntutan kos", short: "Kos", icon: "wallet", show: (me) => me.user.role !== "agent" },
   { page: "payouts", label: "Withdraw", icon: "wallet", show: (me, has) => me.user.role === "hq" && (has("agent") || !!me.company?.pending_payouts) },
-  { page: "companies", label: "Syarikat", icon: "building", show: (me) => ["owner", "hq"].includes(me.user.role) },
+  { page: "companies", label: "Syarikat", icon: "building", show: (me) => ["owner", "admin", "hq"].includes(me.user.role) },
   { page: "branches", label: "Cawangan", icon: "store", show: (me) => !["agent", "staff"].includes(me.user.role) },
   { page: "users", label: "Pengguna", icon: "users", show: (me) => !["staff", "agent"].includes(me.user.role) },
   { page: "users", label: "Agent saya", short: "Agent", icon: "users", show: (me) => me.user.role === "agent" },
-  { page: "reports", label: "Laporan & Backup", short: "Laporan", icon: "print", show: (me) => ["owner", "hq"].includes(me.user.role) },
+  { page: "reports", label: "Laporan & Backup", short: "Laporan", icon: "print", show: (me) => ["owner", "admin", "hq"].includes(me.user.role) },
   { page: "settings", label: "Tetapan", icon: "settings", show: (me) => me.user.role === "hq" },
   { page: "profile", label: "Profil", icon: "user", show: () => true },
 ];
@@ -141,7 +141,8 @@ function Shell() {
   if (gate === "change" && me) return <ChangePassword me={me} onDone={boot} onLogout={logout} />;
   if (gate !== "in" || !me) return <Login setup={gate === "setup"} onDone={boot} />;
 
-  const features = (me.user.role === "owner" ? companies.find((c) => c.id === company)?.features : me.company?.features) ?? [];
+  const global = isGlobal(me.user.role);
+  const features = (global ? companies.find((c) => c.id === company)?.features : me.company?.features) ?? [];
   const nav = NAV.filter((n) => n.show(me, (f) => features.includes(f)));
   const tabs = nav.filter((n) => n.page !== "profile");
   const current = nav.some((n) => n.page === page) ? page : "home";
@@ -153,7 +154,7 @@ function Shell() {
     <Features value={features}>
     <div className="app">
       <aside className="sidebar">
-        {me.user.role === "owner" ? (
+        {global ? (
           <CompanySwitcher companies={companies} value={company} onChange={pick} />
         ) : (
           <div className="side-brand">
@@ -197,7 +198,7 @@ function Shell() {
       </header>
 
       <main className="main">
-        {me.user.role === "owner" && needsCompany && companies.length > 0 && (
+        {global && needsCompany && companies.length > 0 && (
           <div className="mobile-only">
             <CompanySwitcher companies={companies} value={company} onChange={pick} light />
           </div>
@@ -205,7 +206,7 @@ function Shell() {
         <Suspense fallback={<Skeleton />}>
           {current === "claims" && <Claims me={me} />}
           {current === "reports" && <Reports me={me} companies={companies} />}
-          {current === "companies" && <Companies list={companies} reload={boot} owner={me.user.role === "owner"} />}
+          {current === "companies" && <Companies list={companies} reload={boot} global={global} owner={me.user.role === "owner"} />}
           {current === "customers" && <Customers />}
           {current === "prices" && <PriceList />}
           {current === "earnings" && <Earnings me={me} />}
@@ -266,7 +267,7 @@ function CompanySwitcher({ companies, value, onChange, light = false }: { compan
         {logo(active)}
         <span>
           <b>{active?.name ?? "Pilih syarikat"}</b>
-          <small>{many ? `Konsol Owner · ${companies.length} syarikat` : "Konsol Owner"}</small>
+          <small>{many ? `Konsol utama · ${companies.length} syarikat` : "Konsol utama"}</small>
         </span>
         {many && <Icon name="chevron" size={16} />}
       </button>

@@ -9,7 +9,7 @@ import { Drawer, Empty, Field, PageHead, PhotoField, Steps, useToast } from "../
 const EMPTY = { name: "", ssm: "", address: "", phone: "", logo_key: "", features: [] as Feature[] };
 const same = (a: Feature[], b: Feature[]) => a.length === b.length && a.every((k) => b.includes(k));
 
-export default function Companies({ list, reload, owner }: { list: Company[]; reload: () => void; owner: boolean }) {
+export default function Companies({ list, reload, global, owner }: { list: Company[]; reload: () => void; global: boolean; owner: boolean }) {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<Company | null>(null);
   const [draft, setDraft] = useState({ name: "", ssm: "", address: "", phone: "", logo_key: "", active: true, features: [] as Feature[] });
@@ -69,9 +69,9 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
     <section>
       <PageHead
         title="Syarikat"
-        subtitle={owner ? `${list.length} syarikat menggunakan myresit` : "Maklumat ini dipaparkan pada letterhead resit"}
+        subtitle={global ? `${list.length} syarikat menggunakan myresit` : "Maklumat ini dipaparkan pada letterhead resit"}
         action={
-          owner && (
+          global && (
             <button className="btn primary" onClick={() => setOpen(true)}>
               <Icon name="plus" size={18} /> Syarikat
             </button>
@@ -198,7 +198,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
                 body: (
                   <>
                     <PhotoField label="Logo syarikat" value={form.logo_key} onChange={set("logo_key")} shot="logo" />
-                    <FeatureSwitches value={form.features} onChange={(features) => setForm((f) => ({ ...f, features }))} />
+                    {owner && <FeatureSwitches value={form.features} onChange={(features) => setForm((f) => ({ ...f, features }))} />}
                   </>
                 ),
               },

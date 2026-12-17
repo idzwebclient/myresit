@@ -15,12 +15,12 @@ type Request = {
   old_phone: string;
   code: string | null;
   role: Role;
-  company_id: number;
+  company_id: number | null;
   branch_name: string | null;
   state: string | null;
 };
 
-export default function ChangeRequests({ company, onDecided }: { company: number; onDecided: () => void }) {
+export default function ChangeRequests({ company, onDecided }: { company: number | null; onDecided: () => void }) {
   const [list, setList] = useState<Request[]>([]);
   const [rejecting, setRejecting] = useState<number | null>(null);
   const [remark, setRemark] = useState("");

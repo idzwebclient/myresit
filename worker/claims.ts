@@ -1,6 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { Hono } from "hono";
 import { CLAIM_CATEGORIES, CLAIMERS } from "../shared/claims";
+import { isGlobal } from "../shared/roles";
 import { type App, fail, type User } from "./auth";
 import * as check from "./check";
 import { stored } from "./files";
@@ -20,7 +21,7 @@ const BASE = `FROM claims c
   LEFT JOIN users d ON d.id = c.decided_by`;
 
 function visible(user: User): [string, unknown[]] {
-  if (user.role === "owner") return ["1 = 1", []];
+  if (isGlobal(user.role)) return ["1 = 1", []];
   if (user.role === "hq") return ["c.company_id = ?", [user.company_id]];
   if (user.role === "partner") return ["c.company_id = ? AND (c.user_id = ? OR b.partner_id = ?)", [user.company_id, user.id, user.id]];
   if (user.role === "manager") return ["c.company_id = ? AND (c.user_id = ? OR (c.branch_id = ? AND u.role = 'staff'))", [user.company_id, user.id, user.branch_id]];

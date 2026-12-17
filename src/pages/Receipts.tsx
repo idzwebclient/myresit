@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, peek, type Visit, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
-import type { Role } from "../../shared/roles";
+import { isGlobal, type Role } from "../../shared/roles";
 import { count, dateOf, grams, rm, rmSen } from "../format";
 import { useFeature } from "../features";
 import { Icon } from "../icons";
@@ -484,7 +484,7 @@ const seenWhere = (role: Role) => (role === "partner" ? "di negeri anda" : role 
 function CustomerHistory({ history, role }: { history?: Visit[]; role: Role }) {
   if (!history?.length) return null;
   const total = history.reduce((n, h) => n + h.count, 0);
-  const wide = role === "owner" || role === "hq";
+  const wide = isGlobal(role) || role === "hq";
   const states = new Set(history.map((h) => h.state)).size;
   return (
     <details className="play history no-print" open={total > 1}>
@@ -522,7 +522,7 @@ function CustomerHistory({ history, role }: { history?: Visit[]; role: Role }) {
 const VOID_DAYS = 7;
 
 const canVoid = (role: Role, r: ReceiptDetail) =>
-  !r.void_at && (role === "owner" || role === "hq" || ((role === "manager" || role === "partner") && Date.now() - Date.parse(`${r.created_at.replace(" ", "T")}+08:00`) < VOID_DAYS * 864e5));
+  !r.void_at && (isGlobal(role) || role === "hq" || ((role === "manager" || role === "partner") && Date.now() - Date.parse(`${r.created_at.replace(" ", "T")}+08:00`) < VOID_DAYS * 864e5));
 
 function VoidForm({ id, onDone }: { id: number; onDone: () => void }) {
   const [reason, setReason] = useState("");

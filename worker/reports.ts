@@ -1,18 +1,20 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type Context, Hono } from "hono";
+import { isGlobal } from "../shared/roles";
 import { type App, fail } from "./auth";
 
 const reports = new Hono<App>();
 const LIMIT = 3000;
 
 reports.use(async (c, next) => {
-  if (!["owner", "hq"].includes(c.get("user").role)) fail(403, "Hanya HQ dan owner");
+  const role = c.get("user").role;
+  if (!(isGlobal(role) || role === "hq")) fail(403, "Hanya HQ, admin dan owner");
   await next();
 });
 
 function companyOf(c: Context<App>, requested: string | undefined) {
   const user = c.get("user");
-  if (user.role !== "owner") return user.company_id!;
+  if (!isGlobal(user.role)) return user.company_id!;
   return Number(requested) || 0;
 }
 

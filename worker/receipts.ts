@@ -1,6 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { Hono } from "hono";
 import { makeCode } from "../shared/codes";
+import { isGlobal } from "../shared/roles";
 import { type App, fail, hashPassword } from "./auth";
 import * as check from "./check";
 import { enabled, hasSql } from "./features";
@@ -244,8 +245,8 @@ export async function receiptDetail(db: D1Database, where: string, ...args: unkn
 receipts.get("/:id", async (c) => {
   const user = c.get("user");
   const [scope, args] = receiptScope(user);
-  const company = user.role === "owner" ? "1 = 1" : "r.company_id = ?";
-  const receipt: Record<string, unknown> & { id: number } = await receiptDetail(c.env.DB, `r.id = ? AND ${company} AND ${scope}`, Number(c.req.param("id")), ...(user.role === "owner" ? [] : [user.company_id]), ...args);
+  const company = isGlobal(user.role) ? "1 = 1" : "r.company_id = ?";
+  const receipt: Record<string, unknown> & { id: number } = await receiptDetail(c.env.DB, `r.id = ? AND ${company} AND ${scope}`, Number(c.req.param("id")), ...(isGlobal(user.role) ? [] : [user.company_id]), ...args);
   if (user.role === "agent") delete receipt.transfer_key;
   const [seen, seenArgs] = repeatScope(user);
   const { results: history } = await c.env.DB.prepare(
@@ -266,6 +267,7 @@ receipts.post("/:id/void", async (c) => {
   const id = Number(c.req.param("id"));
   const scope: Record<string, [string, unknown[]]> = {
     owner: ["1 = 1", []],
+    admin: ["1 = 1", []],
     hq: ["r.company_id = ?", [user.company_id]],
     partner: [`b.partner_id = ? AND r.created_at > datetime('now', '-${VOID_DAYS} days')`, [user.id]],
     manager: [`r.branch_id = ? AND r.created_at > datetime('now', '-${VOID_DAYS} days')`, [user.branch_id]],
@@ -279,7 +281,7 @@ receipts.post("/:id/void", async (c) => {
     .bind(user.id, reason, id, ...rule[1])
     .first();
   if (!row) {
-    const known = await c.env.DB.prepare("SELECT void_at FROM receipts WHERE id = ? AND (? = 'owner' OR company_id = ?)").bind(id, user.role, user.company_id).first<{ void_at: string | null }>();
+    const known = await c.env.DB.prepare("SELECT void_at FROM receipts WHERE id = ? AND (? OR company_id = ?)").bind(id, isGlobal(user.role) ? 1 : 0, user.company_id).first<{ void_at: string | null }>();
     if (known?.void_at) fail(409, "Resit ini sudah dibatalkan");
     fail(403, `Resit ini tidak boleh dibatalkan oleh anda. Manager dan partner hanya boleh batal dalam ${VOID_DAYS} hari; selepas itu minta HQ.`);
   }
@@ -288,15 +290,15 @@ receipts.post("/:id/void", async (c) => {
 
 receipts.post("/:id/sent", async (c) => {
   const user = c.get("user");
-  if (!["owner", "hq", "partner", "manager", "staff"].includes(user.role)) fail(403, "Tiada kebenaran");
+  if (!["owner", "admin", "hq", "partner", "manager", "staff"].includes(user.role)) fail(403, "Tiada kebenaran");
   const body = await check.body(c);
   const column = check.oneOf(body.to, ["customer", "agent"] as const, "Penerima") === "customer" ? "sent_customer_at" : "sent_agent_at";
   const [scope, args] = receiptScope(user);
   await c.env.DB.prepare(
     `UPDATE receipts SET ${column} = COALESCE(${column}, datetime('now'))
-     WHERE id IN (SELECT r.id FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.id = ? AND (? = 'owner' OR r.company_id = ?) AND ${scope})`,
+     WHERE id IN (SELECT r.id FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.id = ? AND (? OR r.company_id = ?) AND ${scope})`,
   )
-    .bind(Number(c.req.param("id")), user.role, user.company_id, ...args)
+    .bind(Number(c.req.param("id")), isGlobal(user.role) ? 1 : 0, user.company_id, ...args)
     .run();
   return c.json({ ok: true });
 });

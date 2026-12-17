@@ -1,5 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { Hono } from "hono";
+import { isGlobal } from "../shared/roles";
 import { type App, fail } from "./auth";
 import { upper } from "../shared/text";
 import { FEATURES, readFeatures } from "../shared/features";
@@ -29,21 +30,22 @@ companies.get("/", async (c) => {
   const user = c.get("user");
   const sql = "SELECT id, name, code, ssm, address, phone, logo_key, active, features, demo FROM companies";
   const { results } =
-    user.role === "owner"
+    isGlobal(user.role)
       ? await c.env.DB.prepare(`${sql} ORDER BY name`).all<Record<string, unknown>>()
       : await c.env.DB.prepare(`${sql} WHERE id = ?`).bind(user.company_id).all<Record<string, unknown>>();
   return c.json(results.map((r) => ({ ...r, features: readFeatures(r.features) })));
 });
 
 companies.post("/", async (c) => {
-  if (c.get("user").role !== "owner") fail(403, "Hanya Owner boleh tambah syarikat");
+  const role = c.get("user").role;
+  if (!isGlobal(role)) fail(403, "Hanya Owner dan Admin boleh tambah syarikat");
   const body = await check.body(c);
   const { results: taken } = await c.env.DB.prepare("SELECT code FROM companies").all<{ code: string }>();
   const code = companyCode(check.name(body, "name", "Nama syarikat"), taken.map((t) => t.code));
   const row = await c.env.DB.prepare(
     "INSERT INTO companies (name, ssm, address, phone, logo_key, code, features) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
   )
-    .bind(...fields(body), code, JSON.stringify(picked(body)))
+    .bind(...fields(body), code, JSON.stringify(role === "owner" ? picked(body) : []))
     .first<{ id: number }>();
   await c.env.DB.batch(DEFAULT_PURITIES.map(([metal, name, percent]) => c.env.DB.prepare("INSERT INTO purities (company_id, metal, name, percent) VALUES (?, ?, ?, ?)").bind(row!.id, metal, name, percent)));
   return c.json(row);
@@ -90,7 +92,7 @@ companies.delete("/demo", async (c) => {
 companies.patch("/:id", async (c) => {
   const user = c.get("user");
   const id = Number(c.req.param("id"));
-  if (!(user.role === "owner" || (user.role === "hq" && user.company_id === id))) fail(403, "Tiada kebenaran");
+  if (!(isGlobal(user.role) || (user.role === "hq" && user.company_id === id))) fail(403, "Tiada kebenaran");
   const body = await check.body(c);
   await c.env.DB.prepare("UPDATE companies SET name = ?, ssm = ?, address = ?, phone = ?, logo_key = ? WHERE id = ?")
     .bind(...fields(body), id)

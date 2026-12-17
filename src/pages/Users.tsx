@@ -8,13 +8,15 @@ import { Icon } from "../icons";
 import { Avatar, Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast } from "../ui";
 
 const MANAGES: Partial<Record<Role, Role[]>> = {
-  owner: ["hq", "partner", "manager", "staff", "agent"],
+  owner: ["admin", "hq", "partner", "manager", "staff", "agent"],
+  admin: ["hq", "partner", "manager", "staff", "agent"],
   hq: ["partner", "manager", "staff", "agent"],
   partner: ["manager", "staff", "agent"],
   manager: ["staff"],
 };
 
 const EMPTY = { name: "", ic_no: "", phone: "", photo_key: "", ic_key: "", role: "", state: "", branch_id: "", recruited_by: "", password: "" };
+const ADMIN = { name: "", ic_no: "", phone: "", password: "" };
 
 export default function Users({ me, company }: { me: Me; company: number }) {
   const [list, setList] = useState<Person[] | null>(() => peek<Person[]>(`/users?company=${company}`) ?? null);
@@ -27,13 +29,17 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   const [info, setInfo] = useState({ name: "", phone: "" });
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Role | "">("");
+  const [admins, setAdmins] = useState<Person[] | null>(null);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [adminForm, setAdminForm] = useState(ADMIN);
   const toast = useToast();
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const actor = me.user.role;
   const isAgent = actor === "agent";
+  const isOwner = actor === "owner";
   const agentOn = useFeature("agent");
-  const roles = CREATES[actor].filter((r) => agentOn || r !== "agent");
+  const roles = CREATES[actor].filter((r) => r !== "admin" && (agentOn || r !== "agent"));
   const role = form.role as Role;
   const pickState = NEEDS_STATE.includes(role) && !["partner", "agent"].includes(actor);
   const pickBranch = NEEDS_BRANCH.includes(role) && actor !== "manager";
@@ -59,9 +65,10 @@ export default function Users({ me, company }: { me: Me; company: number }) {
       await task();
       toast(message);
       after?.();
-      const next = await api<Person[]>(`/users?company=${company}`);
+      const [next, team] = await Promise.all([api<Person[]>(`/users?company=${company}`), isOwner ? api<Person[]>("/users/admins") : Promise.resolve([])]);
       setList(next);
-      setView((v) => (v ? (next.find((p) => p.id === v.id) ?? null) : v));
+      if (isOwner) setAdmins(team);
+      setView((v) => (v ? ([...next, ...team].find((p) => p.id === v.id) ?? null) : v));
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -82,6 +89,11 @@ export default function Users({ me, company }: { me: Me; company: number }) {
     act(() => api(`/users/${view!.id}/password`, { method: "PATCH", body: { password: reset } }), `Kata laluan ${view!.name} ditukar. Beritahu kata laluan baru kepadanya.`, () => setReset(""));
 
   const load = () => api<Person[]>(`/users?company=${company}`).then(setList);
+  const loadAdmins = () => api<Person[]>("/users/admins").then(setAdmins);
+
+  useEffect(() => {
+    if (isOwner) loadAdmins();
+  }, []);
 
   useEffect(() => {
     load();
@@ -96,8 +108,59 @@ export default function Users({ me, company }: { me: Me; company: number }) {
     load();
   }
 
+  const saveAdmin = () =>
+    act(() => api("/users", { body: { ...adminForm, role: "admin" } }), `${adminForm.name} berjaya didaftarkan sebagai Admin`, () => {
+      setAdminOpen(false);
+      setAdminForm(ADMIN);
+    });
+
+  const adminReady = !!adminForm.name.trim() && adminForm.ic_no.replace(/\D/g, "").length === 12 && adminForm.phone.length >= 10 && adminForm.password.length >= 8;
+
   const placeReady = !!role && (!pickState || !!form.state) && (!pickBranch || !!form.branch_id) && form.password.length >= 8;
   const place = (p: Person) => p.branch_name ?? p.state ?? "—";
+
+  const table = (items: Person[]) => (
+    <div className="card flush">
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Nama</th>
+            <th>Peranan</th>
+            <th className="hide-sm">Tempat</th>
+            <th className="hide-sm">Telefon</th>
+            <th aria-label="Buka" />
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((p) => (
+            <tr key={p.id} onClick={() => openView(p)}>
+              <td>
+                <span className="cell-person">
+                  <Avatar name={p.name} src={p.photo_key} />
+                  <span>
+                    <b>{p.name}</b>
+                    {p.code && <small className="mono">{p.code}</small>}
+                    <small className="show-sm">{place(p)}</small>
+                  </span>
+                </span>
+              </td>
+              <td>
+                <span className={`pill role-${p.role}`}>{ROLE_LABEL[p.role]}</span>
+                {!p.active && <span className="pill bad">Tidak aktif</span>}
+              </td>
+              <td className="hide-sm">{place(p)}</td>
+              <td className="hide-sm mono">{p.phone}</td>
+              <td className="end">
+                <button className="icon-btn" aria-label={`Lihat ${p.name}`} onClick={() => openView(p)}>
+                  <Icon name="chevron" size={18} />
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
 
   return (
     <section>
@@ -119,6 +182,20 @@ export default function Users({ me, company }: { me: Me; company: number }) {
           <p>
             Agent yang anda daftar di sini jadi <b>agent bawahan</b> anda. Anda dapat komisen setiap gram bagi customer mereka. Agent bawahan mereka pula bukan bawah anda (satu lapis sahaja).
           </p>
+        </div>
+      )}
+
+      {isOwner && (
+        <div className="admins">
+          <div className="card-head">
+            <h2>Admin sistem</h2>
+            <button className="btn" onClick={() => setAdminOpen(true)}>
+              <Icon name="plus" size={18} /> Daftar Admin
+            </button>
+          </div>
+          <p className="muted">Admin bantu Owner urus semua syarikat. Admin tidak boleh buang data dummy, gantung syarikat, ubah ciri syarikat atau urus Admin lain.</p>
+          <ChangeRequests company={null} onDecided={loadAdmins} />
+          {!admins ? <Skeleton /> : admins.length ? table(admins) : null}
         </div>
       )}
 
@@ -147,46 +224,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
           <Empty icon="users" title={people.length ? "Tiada padanan" : "Belum ada pengguna"} text={people.length ? "Cuba carian lain." : roles.length ? "Tekan Daftar untuk tambah pengguna pertama." : undefined} />
         </div>
       ) : (
-        <div className="card flush">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Nama</th>
-                <th>Peranan</th>
-                <th className="hide-sm">Tempat</th>
-                <th className="hide-sm">Telefon</th>
-                <th aria-label="Buka" />
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((p) => (
-                <tr key={p.id} onClick={() => openView(p)}>
-                  <td>
-                    <span className="cell-person">
-                      <Avatar name={p.name} src={p.photo_key} />
-                      <span>
-                        <b>{p.name}</b>
-                        {p.code && <small className="mono">{p.code}</small>}
-                        <small className="show-sm">{place(p)}</small>
-                      </span>
-                    </span>
-                  </td>
-                  <td>
-                    <span className={`pill role-${p.role}`}>{ROLE_LABEL[p.role]}</span>
-                    {!p.active && <span className="pill bad">Tidak aktif</span>}
-                  </td>
-                  <td className="hide-sm">{place(p)}</td>
-                  <td className="hide-sm mono">{p.phone}</td>
-                  <td className="end">
-                    <button className="icon-btn" aria-label={`Lihat ${p.name}`} onClick={() => openView(p)}>
-                      <Icon name="chevron" size={18} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        table(shown)
       )}
 
       {view && (
@@ -247,7 +285,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
               </button>
             </div>
           )}
-          {canManage && ["owner", "hq", "partner"].includes(actor) && (
+          {canManage && ["owner", "admin", "hq", "partner"].includes(actor) && (
             <div className="reset">
               <h3>Status akaun</h3>
               <p className="muted">
@@ -258,6 +296,27 @@ export default function Users({ me, company }: { me: Me; company: number }) {
               </button>
             </div>
           )}
+        </Drawer>
+      )}
+
+      {adminOpen && (
+        <Drawer title="Daftar Admin" subtitle="Admin tidak terikat pada mana-mana syarikat" onClose={() => setAdminOpen(false)}>
+          <div className="steps">
+            <div className="steps-body">
+              <Field caps="title" label="Nama penuh (ikut IC)" value={adminForm.name} onChange={(v) => setAdminForm((f) => ({ ...f, name: v }))} autoComplete="off" />
+              <Field label="No. IC" value={adminForm.ic_no} onChange={(v) => setAdminForm((f) => ({ ...f, ic_no: v }))} inputMode="numeric" placeholder="900101021234" hint="12 digit, tanpa sengkang" />
+              <Field label="No. telefon" value={adminForm.phone} onChange={(v) => setAdminForm((f) => ({ ...f, phone: v }))} inputMode="tel" placeholder="0123456789" hint="Digunakan untuk log masuk" />
+              <Field label="Kata laluan awal" value={adminForm.password} onChange={(v) => setAdminForm((f) => ({ ...f, password: v }))} autoComplete="off" hint="Sekurang-kurangnya 8 aksara. Admin perlu tukar selepas log masuk." />
+            </div>
+            <div className="drawer-foot">
+              <button type="button" className="btn ghost" onClick={() => setAdminOpen(false)}>
+                Batal
+              </button>
+              <button type="button" className="btn primary" disabled={!adminReady || busy} onClick={saveAdmin}>
+                {busy ? "Menyimpan…" : "Simpan Admin"}
+              </button>
+            </div>
+          </div>
         </Drawer>
       )}
 

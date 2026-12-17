@@ -19,8 +19,8 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
   const toast = useToast();
   const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const isPartner = me.user.role === "partner";
-  const canAdd = ["owner", "hq", "partner"].includes(me.user.role);
-  const canEdit = ["owner", "hq"].includes(me.user.role);
+  const canAdd = ["owner", "admin", "hq", "partner"].includes(me.user.role);
+  const canEdit = ["owner", "admin", "hq"].includes(me.user.role);
 
   const load = () => api<Branch[]>(`/branches?company=${company}`).then(setList);
 

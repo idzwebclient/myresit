@@ -1,10 +1,11 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import type { Context } from "hono";
+import { isGlobal } from "../shared/roles";
 import { type App, fail, type User } from "./auth";
 
 export async function companyFor(c: Context<App>, requested: unknown) {
   const user = c.get("user");
-  if (user.role !== "owner") return user.company_id!;
+  if (!isGlobal(user.role)) return user.company_id!;
   const id = Number(requested);
   if (!id || !(await c.env.DB.prepare("SELECT 1 FROM companies WHERE id = ?").bind(id).first())) fail(400, "Pilih syarikat");
   return id;

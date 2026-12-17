@@ -1,6 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type CSSProperties, useEffect, useState } from "react";
-import { CREATES, ROLE_LABEL } from "../../shared/roles";
+import { CREATES, isGlobal, ROLE_LABEL } from "../../shared/roles";
 import { api, peek, type Me, type Stats } from "../api";
 import type { Page } from "../App";
 import { addDays, count, grams, rm, today } from "../format";
@@ -41,7 +41,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
   const [state, setState] = useState("");
   const [branch, setBranch] = useState("");
   const [staff, setStaff] = useState("");
-  const [tab, setTab] = useState<Breakdown>(role === "owner" || role === "hq" ? "states" : role === "partner" ? "branches" : "staff");
+  const [tab, setTab] = useState<Breakdown>(isGlobal(role) || role === "hq" ? "states" : role === "partner" ? "branches" : "staff");
   const { from, to } = range(period, custom);
   const statsUrl = `/stats?${new URLSearchParams({ company: String(company), from, to, state, branch, staff })}`;
   const [data, setData] = useState<Stats | null>(() => peek<Stats>(statsUrl) ?? null);
@@ -66,9 +66,9 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
   const states = [...new Set(options.map((o) => o.state))];
   const branches = [...new Map(options.filter((o) => !state || o.state === state).map((o) => [o.branch_id, o.branch_name])).entries()];
   const staffs = [...new Map(options.filter((o) => (!state || o.state === state) && (!branch || o.branch_id === Number(branch))).map((o) => [o.staff_id, o.staff_name])).entries()];
-  const showState = ["owner", "hq"].includes(role) && states.length > 1;
-  const showBranch = ["owner", "hq", "partner"].includes(role) && branches.length > 1;
-  const showStaff = ["owner", "hq", "partner", "manager"].includes(role) && staffs.length > 1;
+  const showState = ["owner", "admin", "hq"].includes(role) && states.length > 1;
+  const showBranch = ["owner", "admin", "hq", "partner"].includes(role) && branches.length > 1;
+  const showStaff = ["owner", "admin", "hq", "partner", "manager"].includes(role) && staffs.length > 1;
   const selects = [showState, showBranch, showStaff].filter(Boolean).length;
   const isAgent = role === "agent";
   const agentOn = useFeature("agent");
@@ -79,7 +79,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
     ? [
         { label: "Resit", value: count(t.count) },
         isAgent ? { label: "Belian customer", value: rm(t.paid) } : { label: "Tebus pajak", value: rm(t.redeem) },
-        agentOn && ["owner", "hq", "partner"].includes(role) ? { label: "Komisen", value: rm(t.commission) } : { label: "Purata resit", value: rm(average) },
+        agentOn && ["owner", "admin", "hq", "partner"].includes(role) ? { label: "Komisen", value: rm(t.commission) } : { label: "Purata resit", value: rm(average) },
       ]
     : [];
   const metals = t
@@ -91,7 +91,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
     : [];
 
   const tabs: { value: Breakdown; label: string; show: boolean }[] = [
-    { value: "states", label: "Negeri", show: ["owner", "hq"].includes(role) },
+    { value: "states", label: "Negeri", show: ["owner", "admin", "hq"].includes(role) },
     { value: "branches", label: "Cawangan", show: !["staff", "agent"].includes(role) },
     { value: "staff", label: "Staff & manager", show: !["staff", "agent"].includes(role) },
   ];

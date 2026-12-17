@@ -1,6 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
+import { isGlobal } from "../../shared/roles";
 import { api, type Company, fileUrl, type Me } from "../api";
 import { backup, type ClaimRow, claimsCsv, estimateMb, phoneText, type ReportRow, save, toCsv } from "../export";
 import { count, dateOf, grams, rmSen, today } from "../format";
@@ -33,7 +34,7 @@ function groupBy(rows: ReportRow[], key: (r: ReportRow) => string | null) {
 }
 
 export default function Reports({ me, companies }: { me: Me; companies: Company[] }) {
-  const owner = me.user.role === "owner";
+  const owner = isGlobal(me.user.role);
   const [f, setF] = useState({ company: "", from: firstOfMonth(), to: today(), state: "", branch: "", partner: "", staff: "", agent: "", kind: "" });
   const [options, setOptions] = useState<Option>({ branches: [], people: [] });
   const [rows, setRows] = useState<ReportRow[] | null>(null);

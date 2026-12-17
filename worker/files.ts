@@ -1,5 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { Hono } from "hono";
+import { isGlobal } from "../shared/roles";
 import { type App, fail, requireUser } from "./auth";
 import { companyFor } from "./scope";
 
@@ -24,7 +25,7 @@ files.post("/", requireUser, async (c) => {
   if (file.size > limit * 1024 * 1024) fail(400, `Fail terlalu besar (maksimum ${limit}MB)`);
 
   const folder = form.get("kind") === "logo" ? "logo" : `c${await companyFor(c, form.get("company"))}`;
-  if (folder === "logo" && !["owner", "hq"].includes(c.get("user").role)) fail(403, "Tiada kebenaran");
+  if (folder === "logo" && !["owner", "admin", "hq"].includes(c.get("user").role)) fail(403, "Tiada kebenaran");
   const key = `${folder}/${crypto.randomUUID()}`;
   await c.env.FILES.put(key, file.stream(), { httpMetadata: { contentType: type } });
   return c.json({ key });
@@ -41,7 +42,7 @@ files.get("/logo/:name", async (c) => serve(c.env, `logo/${c.req.param("name")}`
 files.get("/:folder/:name", requireUser, async (c) => {
   const user = c.get("user");
   const folder = c.req.param("folder");
-  if (user.role !== "owner" && folder !== `c${user.company_id}`) fail(404, "Tidak dijumpai");
+  if (!isGlobal(user.role) && folder !== `c${user.company_id}`) fail(404, "Tidak dijumpai");
   return serve(c.env, `${folder}/${c.req.param("name")}`, c.req.raw);
 });
 

@@ -24,7 +24,7 @@ branches.get("/", async (c) => {
 
 branches.post("/", async (c) => {
   const user = c.get("user");
-  if (!["owner", "hq", "partner"].includes(user.role)) fail(403, "Tiada kebenaran");
+  if (!["owner", "admin", "hq", "partner"].includes(user.role)) fail(403, "Tiada kebenaran");
   const body = await check.body(c);
   const company = await companyFor(c, body.company_id);
   const isPartner = user.role === "partner";
@@ -53,7 +53,7 @@ branches.post("/", async (c) => {
 
 branches.patch("/:id", async (c) => {
   const user = c.get("user");
-  if (!["owner", "hq"].includes(user.role)) fail(403, "Hanya HQ boleh ubah cawangan");
+  if (!["owner", "admin", "hq"].includes(user.role)) fail(403, "Hanya HQ boleh ubah cawangan");
   const body = await check.body(c);
   const company = await companyFor(c, body.company_id);
   const branch = await c.env.DB.prepare("SELECT id, partner_id FROM branches WHERE id = ? AND company_id = ?")

@@ -820,6 +820,7 @@ button {
 }
 
 .role-owner,
+.role-admin,
 .role-hq {
   background: var(--side);
   color: var(--gold-2);
@@ -2865,6 +2866,19 @@ a.btn {
   .set-table .unit {
     width: 100%;
   }
+}
+
+.admins {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+  padding-bottom: 24px;
+  border-bottom: 1px solid var(--line-2);
+}
+
+.admins .card-head,
+.admins p {
+  margin: 0;
 }
 
 .callout {

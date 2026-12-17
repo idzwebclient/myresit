@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type Context, Hono } from "hono";
 import { makeCode } from "../shared/codes";
-import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLES, STATES } from "../shared/roles";
+import { CREATES, isGlobal, NEEDS_BRANCH, NEEDS_STATE, ROLES, STATES } from "../shared/roles";
 import { type App, fail, hashPassword, type User } from "./auth";
 import * as check from "./check";
 import { enabled } from "./features";
@@ -34,11 +34,41 @@ users.get("/", async (c) => {
   return c.json(results);
 });
 
+users.get("/admins", async (c) => {
+  if (c.get("user").role !== "owner") fail(403, "Hanya Owner");
+  const { results } = await c.env.DB.prepare(
+    `SELECT ${COLUMNS} FROM users u
+     LEFT JOIN branches b ON b.id = u.branch_id
+     LEFT JOIN users r ON r.id = u.recruited_by
+     WHERE u.role = 'admin' ORDER BY u.name`,
+  ).all();
+  return c.json(results);
+});
+
+const phoneTaken = async (c: Context<App>, phone: string) => {
+  if (await c.env.DB.prepare("SELECT 1 FROM users WHERE phone = ?").bind(phone).first()) fail(409, "No. telefon sudah didaftarkan");
+};
+
 users.post("/", async (c) => {
   const actor = c.get("user");
   const body = await check.body(c);
   const role = check.oneOf(body.role, ROLES, "Peranan");
   if (!CREATES[actor.role].includes(role)) fail(403, "Anda tidak boleh daftar peranan ini");
+
+  if (role === "admin") {
+    const name = check.name(body, "name", "Nama");
+    const icNo = check.ic(body);
+    const phone = check.phone(body);
+    const password = check.password(body);
+    await phoneTaken(c, phone);
+    const { results: taken } = await c.env.DB.prepare("SELECT code FROM users WHERE company_id IS NULL AND code IS NOT NULL").all<{ code: string }>();
+    const row = await c.env.DB.prepare(
+      "INSERT INTO users (code, role, name, ic_no, phone, password_hash, must_change, created_by) VALUES (?, 'admin', ?, ?, ?, ?, 1, ?) RETURNING id",
+    )
+      .bind(makeCode(name, taken.map((t) => t.code)), name, icNo, phone, await hashPassword(password), actor.id)
+      .first();
+    return c.json(row);
+  }
 
   const company = await companyFor(c, body.company_id);
   if (role === "agent" && !(await enabled(c.env.DB, company, "agent"))) fail(403, "Ciri Agent tidak diaktifkan untuk syarikat ini");
@@ -81,7 +111,7 @@ users.post("/", async (c) => {
     }
   }
 
-  if (await c.env.DB.prepare("SELECT 1 FROM users WHERE phone = ?").bind(phone).first()) fail(409, "No. telefon sudah didaftarkan");
+  await phoneTaken(c, phone);
 
   const { results: taken } = await c.env.DB.prepare("SELECT code FROM users WHERE company_id = ? AND code IS NOT NULL").bind(company).all<{ code: string }>();
   const code = makeCode(name, taken.map((t) => t.code));
@@ -95,13 +125,14 @@ users.post("/", async (c) => {
 });
 
 const MANAGES: Record<string, string[]> = {
-  owner: ["hq", "partner", "manager", "staff", "agent"],
+  owner: ["admin", "hq", "partner", "manager", "staff", "agent"],
+  admin: ["hq", "partner", "manager", "staff", "agent"],
   hq: ["partner", "manager", "staff", "agent"],
   partner: ["manager", "staff", "agent"],
   manager: ["staff"],
 };
 
-const DEACTIVATES = ["owner", "hq", "partner"];
+const DEACTIVATES = ["owner", "admin", "hq", "partner"];
 
 export type Target = { id: number; active: number; role: string; company_id: number | null; state: string | null; branch_id: number | null; partner_id: number | null };
 
@@ -109,7 +140,7 @@ export const TARGET = "SELECT u.id, u.active, u.role, u.company_id, u.state, u.b
 
 export function manages(actor: User, target: Target) {
   if (!MANAGES[actor.role]?.includes(target.role)) return false;
-  if (actor.role !== "owner" && target.company_id !== actor.company_id) return false;
+  if (!isGlobal(actor.role) && target.company_id !== actor.company_id) return false;
   if (actor.role === "partner") return target.role === "agent" ? target.state === actor.state : target.partner_id === actor.id;
   if (actor.role === "manager") return target.branch_id === actor.branch_id;
   return true;

@@ -1,5 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { Hono } from "hono";
+import { isGlobal } from "../shared/roles";
 import { type App, fail } from "./auth";
 import * as check from "./check";
 import { manages, TARGET, type Target } from "./users";
@@ -48,7 +49,7 @@ changes.delete("/mine", async (c) => {
 
 changes.get("/", async (c) => {
   const actor = c.get("user");
-  if (!["owner", "hq", "partner", "manager"].includes(actor.role)) return c.json([]);
+  if (!["owner", "admin", "hq", "partner", "manager"].includes(actor.role)) return c.json([]);
   const { results } = await c.env.DB.prepare(
     `SELECT ch.id, ch.name, ch.phone, ch.reason, datetime(ch.created_at, '+8 hours') AS created_at,
        u.id AS user_id, u.name AS old_name, u.phone AS old_phone, u.code, u.active, u.role, u.company_id, u.state, u.branch_id,
@@ -57,10 +58,10 @@ changes.get("/", async (c) => {
      JOIN users u ON u.id = ch.user_id
      LEFT JOIN branches b ON b.id = u.branch_id
      LEFT JOIN companies co ON co.id = u.company_id
-     WHERE ch.status = 'pending' AND (? = 'owner' OR ch.company_id = ?)
+     WHERE ch.status = 'pending' AND (? OR ch.company_id = ?)
      ORDER BY ch.id`,
   )
-    .bind(actor.role, actor.company_id)
+    .bind(isGlobal(actor.role) ? 1 : 0, actor.company_id)
     .all<Target & Record<string, unknown>>();
   return c.json(results.filter((r) => manages(actor, { ...r, id: Number(r.user_id) })));
 });
