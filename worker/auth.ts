@@ -14,6 +14,7 @@ export type User = {
   phone: string;
   state: string | null;
   branch_id: number | null;
+  must_change: number;
 };
 
 export type App = { Bindings: Env; Variables: { user: User } };
@@ -68,7 +69,7 @@ export async function currentUser(c: Context<App>) {
   const token = getCookie(c, COOKIE);
   if (!token) return null;
   return c.env.DB.prepare(
-    `SELECT u.id, u.code, u.company_id, u.role, u.name, u.phone, u.state, u.branch_id
+    `SELECT u.id, u.code, u.company_id, u.role, u.name, u.phone, u.state, u.branch_id, u.must_change
      FROM sessions s JOIN users u ON u.id = s.user_id
      LEFT JOIN companies co ON co.id = u.company_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1 AND (u.company_id IS NULL OR co.active = 1)
@@ -81,6 +82,7 @@ export async function currentUser(c: Context<App>) {
 export async function requireUser(c: Context<App>, next: Next) {
   const user = await currentUser(c);
   if (!user) throw new HTTPException(401, { message: "Sila log masuk" });
+  if (user.must_change && c.req.path !== "/api/password") throw new HTTPException(403, { message: "Sila tukar kata laluan dahulu" });
   c.set("user", user);
   await next();
 }

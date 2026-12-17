@@ -6,6 +6,7 @@ import { api, type Company, fileUrl, type Me, type Session, SIGNED_OUT } from ".
 import { Features } from "./features";
 import { Icon, type IconName } from "./icons";
 import Branches from "./pages/Branches";
+import ChangePassword from "./pages/ChangePassword";
 import Claims from "./pages/Claims";
 import Companies from "./pages/Companies";
 import Customers from "./pages/Customers";
@@ -57,7 +58,7 @@ export default function App() {
 
 function Shell() {
   const [me, setMe] = useState<Me | null>(null);
-  const [gate, setGate] = useState<"loading" | "login" | "setup" | "in">("loading");
+  const [gate, setGate] = useState<"loading" | "login" | "setup" | "change" | "in">("loading");
   const [page, setPage] = useState<Page>(pageFromUrl);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [company, setCompany] = useState<number | null>(null);
@@ -71,6 +72,7 @@ function Shell() {
     }
     const signedIn = data as Me;
     setMe(signedIn);
+    if (signedIn.user.must_change) return setGate("change");
     setGate("in");
     const list = await api<Company[]>("/companies");
     setCompanies(list);
@@ -113,6 +115,7 @@ function Shell() {
   }
 
   if (gate === "loading") return <div className="boot" aria-busy="true" />;
+  if (gate === "change" && me) return <ChangePassword me={me} onDone={boot} onLogout={logout} />;
   if (gate !== "in" || !me) return <Login setup={gate === "setup"} onDone={boot} />;
 
   const features = (me.user.role === "owner" ? companies.find((c) => c.id === company)?.features : me.company?.features) ?? [];

@@ -182,8 +182,8 @@ async function enrol(
   const { results: taken } = await db.prepare("SELECT code FROM users WHERE company_id = ? AND code IS NOT NULL").bind(p.company).all<{ code: string }>();
   const row = await db
     .prepare(
-      `INSERT INTO users (company_id, code, role, name, ic_no, phone, password_hash, state, branch_id, recruited_by, photo_key, ic_key, created_by)
-       SELECT ?, ?, 'agent', ?, ?, ?, ?, b.state, NULL, ?, ?, ?, ? FROM branches b WHERE b.id = ?
+      `INSERT INTO users (company_id, code, role, name, ic_no, phone, password_hash, must_change, state, branch_id, recruited_by, photo_key, ic_key, created_by)
+       SELECT ?, ?, 'agent', ?, ?, ?, ?, 1, b.state, NULL, ?, ?, ?, ? FROM branches b WHERE b.id = ?
        ON CONFLICT DO NOTHING RETURNING id`,
     )
     .bind(

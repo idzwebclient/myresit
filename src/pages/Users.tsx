@@ -240,7 +240,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
           {canManage && (
             <div className="reset">
               <h3>Tukar kata laluan</h3>
-              <p className="muted">Guna bila {view.name} lupa kata laluan. Dia akan dilog keluar dan perlu log masuk dengan kata laluan baru.</p>
+              <p className="muted">Guna bila {view.name} lupa kata laluan. Dia akan dilog keluar, log masuk dengan kata laluan baru, kemudian perlu menukarnya sendiri.</p>
               <Field label="Kata laluan baru" type="password" value={reset} onChange={setReset} autoComplete="new-password" hint="Sekurang-kurangnya 8 aksara" />
               <button type="button" className="btn primary" disabled={reset.length < 8 || busy} onClick={resetPassword}>
                 <Icon name="key" size={18} /> Simpan kata laluan

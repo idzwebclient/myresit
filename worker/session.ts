@@ -76,9 +76,12 @@ session.post("/password", requireUser, async (c) => {
   const body = await check.body(c);
   const user = c.get("user");
   const row = await c.env.DB.prepare("SELECT password_hash FROM users WHERE id = ?").bind(user.id).first<{ password_hash: string }>();
-  if (!(await checkPassword(String(body.current ?? ""), row!.password_hash))) fail(400, "Kata laluan semasa salah");
+  const current = String(body.current ?? "");
+  if (!(await checkPassword(current, row!.password_hash))) fail(400, "Kata laluan semasa salah");
+  const next = check.password(body, "next");
+  if (next === current) fail(400, "Kata laluan baru mesti berbeza daripada yang lama");
   await c.env.DB.batch([
-    c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(check.password(body, "next")), user.id),
+    c.env.DB.prepare("UPDATE users SET password_hash = ?, must_change = 0 WHERE id = ?").bind(await hashPassword(next), user.id),
     c.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
   ]);
   await startSession(c, user.id);

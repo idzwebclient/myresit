@@ -86,8 +86,8 @@ users.post("/", async (c) => {
   const { results: taken } = await c.env.DB.prepare("SELECT code FROM users WHERE company_id = ? AND code IS NOT NULL").bind(company).all<{ code: string }>();
   const code = makeCode(name, taken.map((t) => t.code));
   const row = await c.env.DB.prepare(
-    `INSERT INTO users (company_id, code, role, name, ic_no, phone, password_hash, state, branch_id, recruited_by, photo_key, ic_key, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    `INSERT INTO users (company_id, code, role, name, ic_no, phone, password_hash, must_change, state, branch_id, recruited_by, photo_key, ic_key, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?, ?) RETURNING id`,
   )
     .bind(company, code, role, name, icNo, phone, await hashPassword(password), state, branchId, recruiter, photo, icPhoto, actor.id)
     .first();
@@ -145,7 +145,7 @@ users.patch("/:id/password", async (c) => {
   const body = await check.body(c);
   const next = check.password(body);
   await c.env.DB.batch([
-    c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(next), target.id),
+    c.env.DB.prepare("UPDATE users SET password_hash = ?, must_change = 1 WHERE id = ?").bind(await hashPassword(next), target.id),
     c.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id),
   ]);
   return c.json({ ok: true });
