@@ -1,23 +1,26 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, type Prices } from "../api";
 import { rmSen } from "../format";
 import { Icon } from "../icons";
 import { Empty, PageHead, Skeleton } from "../ui";
 
+const zone = { timeZone: "Asia/Kuala_Lumpur" } as const;
+const CLOCK_TIME = new Intl.DateTimeFormat("ms-MY", { ...zone, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
+const CLOCK_DATE = new Intl.DateTimeFormat("ms-MY", { ...zone, weekday: "long", day: "numeric", month: "long", year: "numeric" });
 const GROUPS = [
   { metal: "emas", label: "Emas" },
   { metal: "perak", label: "Perak" },
 ] as const;
 
-const zone = { timeZone: "Asia/Kuala_Lumpur" } as const;
-const CLOCK_TIME = new Intl.DateTimeFormat("ms-MY", { ...zone, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
-const CLOCK_DATE = new Intl.DateTimeFormat("ms-MY", { ...zone, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+type Trend = Record<number, "up" | "down">;
 
 export default function PriceList() {
   const [data, setData] = useState<Prices | null>(null);
   const [error, setError] = useState("");
   const [now, setNow] = useState(() => new Date());
+  const [trend, setTrend] = useState<Trend>({});
+  const last = useRef<Record<number, number>>({});
 
   useEffect(() => {
     const tick = setInterval(() => setNow(new Date()), 1000);
@@ -28,6 +31,13 @@ export default function PriceList() {
     const load = () =>
       api<Prices>("/settings/prices").then(
         (next) => {
+          const moved: Trend = {};
+          for (const p of next.list) {
+            const before = last.current[p.id];
+            if (before && before !== p.gram) moved[p.id] = p.gram > before ? "up" : "down";
+            last.current[p.id] = p.gram;
+          }
+          setTrend(moved);
           setData(next);
           setError("");
         },
@@ -38,15 +48,39 @@ export default function PriceList() {
     return () => clearInterval(timer);
   }, []);
 
+  const top = (metal: "emas" | "perak") => data?.list.find((p) => p.metal === metal);
+  const updated = data?.updated_at.split(" ")[1]?.slice(0, 5);
+
   return (
     <section>
-      <PageHead title="Harga hari ini" subtitle={data ? `Harga pasaran dikemas kini ${data.updated_at}` : "Memuatkan…"} />
-      <div className="clock" aria-live="off">
-        <span className="live-dot" />
-        <b>{CLOCK_TIME.format(now)}</b>
-        <span>{CLOCK_DATE.format(now)}</span>
+      <PageHead title="Harga belian" subtitle="Harga segram untuk dikongsi dengan customer" />
+
+      <div className="hero live">
+        <div className="hero-main">
+          <span className="hero-label">
+            <span className="live-dot" /> Live · waktu Malaysia
+          </span>
+          <b>{CLOCK_TIME.format(now)}</b>
+          <span className="hero-sub">{CLOCK_DATE.format(now)}</span>
+        </div>
+        <dl className="hero-side">
+          <div>
+            <dt>Emas {top("emas")?.name}</dt>
+            <dd>{top("emas") ? rmSen(top("emas")!.gram) : "—"}</dd>
+          </div>
+          <div>
+            <dt>Perak {top("perak")?.name}</dt>
+            <dd>{top("perak") ? rmSen(top("perak")!.gram) : "—"}</dd>
+          </div>
+          <div>
+            <dt>Kemas kini</dt>
+            <dd>{updated ?? "—"}</dd>
+          </div>
+        </dl>
       </div>
+
       {error && <p className="alert">{error}</p>}
+
       {!data ? (
         !error && <Skeleton />
       ) : !data.list.length ? (
@@ -54,41 +88,31 @@ export default function PriceList() {
           <Empty icon="gem" title="Belum ada harga" text="HQ belum tetapkan harga untuk mutu emas dan perak." />
         </div>
       ) : (
-        <div className="prices">
-          {GROUPS.map(({ metal, label }) => {
-            const list = data.list.filter((p) => p.metal === metal);
-            if (!list.length) return null;
-            return (
-              <div key={metal} className="card flush">
-                <div className="card-head">
-                  <b>
-                    <Icon name="gem" size={16} /> {label}
-                  </b>
-                </div>
-                <table className="table num">
-                  <thead>
-                    <tr>
-                      <th>Mutu</th>
-                      <th className="r">Harga segram</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {list.map((p) => (
-                      <tr key={p.id} className="static">
-                        <td>
-                          <b>{p.name}</b>
-                        </td>
-                        <td className="r">
-                          <b>{rmSen(p.gram)}</b>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+        GROUPS.map(({ metal, label }) => {
+          const list = data.list.filter((p) => p.metal === metal);
+          if (!list.length) return null;
+          return (
+            <div key={metal} className="price-group">
+              <h2>
+                {label} <span>{list.length} mutu</span>
+              </h2>
+              <div className="price-grid">
+                {list.map((p) => (
+                  <div key={p.id} className={`price-tile ${metal}`}>
+                    <span className="price-name">
+                      <Icon name="gem" size={14} />
+                      {label} {p.name}
+                    </span>
+                    <b>{rmSen(p.gram)}</b>
+                    <span className={`price-unit ${trend[p.id] ?? ""}`}>
+                      {trend[p.id] === "up" ? "▲ naik" : trend[p.id] === "down" ? "▼ turun" : "segram"}
+                    </span>
+                  </div>
+                ))}
               </div>
-            );
-          })}
-        </div>
+            </div>
+          );
+        })
       )}
     </section>
   );
