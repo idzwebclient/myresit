@@ -1,28 +1,23 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
-import { api, fileUrl, type Me, type ReceiptDetail, type ReceiptRow } from "../api";
+import { api, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
 import { count, grams, rm } from "../format";
 import { Icon } from "../icons";
 import ReceiptView, { waLink } from "../ReceiptView";
 import { Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast, VideoField } from "../ui";
 
-type Metal = "emas" | "suasa" | "perak";
+type Metal = Purity["metal"];
 type Item = { metal: Metal; purity: string; weight_g: string; price: string };
 type Method = "tunai" | "bank" | "campur";
 
-const PURITY: Record<Metal, string[]> = {
-  emas: ["999", "916", "835", "750", "585", "375"],
-  suasa: ["Suasa"],
-  perak: ["999", "925", "800"],
-};
-const METAL_LABEL: Record<Metal, string> = { emas: "Emas", suasa: "Suasa", perak: "Perak" };
+const METAL_LABEL: Record<Metal, string> = { emas: "Emas", perak: "Perak" };
 const METHODS: { value: Method; label: string }[] = [
   { value: "tunai", label: "Tunai" },
   { value: "bank", label: "Bank transfer" },
   { value: "campur", label: "Tunai + bank" },
 ];
 
-const newItem = (): Item => ({ metal: "emas", purity: "916", weight_g: "", price: "" });
+const newItem = (): Item => ({ metal: "emas", purity: "", weight_g: "", price: "" });
 const EMPTY = {
   kind: "beli" as "beli" | "pajak",
   branch_id: "",
@@ -52,6 +47,7 @@ const MAKERS = ["partner", "manager", "staff"];
 
 export default function Receipts({ me, company, start = false }: { me: Me; company: number; start?: boolean }) {
   const [list, setList] = useState<ReceiptRow[] | null>(null);
+  const [purities, setPurities] = useState<Purity[]>([]);
   const [branches, setBranches] = useState<{ id: number; name: string; state: string }[]>([]);
   const [open, setOpen] = useState(start);
   const [form, setForm] = useState({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
@@ -68,7 +64,10 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 
   useEffect(() => {
     load();
-    if (canMake) api<typeof branches>(`/receipts/branches?company=${company}`).then(setBranches);
+    if (canMake) {
+      api<typeof branches>(`/receipts/branches?company=${company}`).then(setBranches);
+      api<Settings>(`/settings?company=${company}`).then((s) => setPurities(s.purities));
+    }
   }, [company]);
 
   const phone = form.phone.replace(/\D/g, "");
@@ -93,7 +92,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 
   const customerReady = /^01\d{8,9}$/.test(phone) && !!form.name.trim() && form.ic_no.replace(/\D/g, "").length === 12 && !!form.branch_id;
   const itemsReady =
-    form.items.every((it) => Number(it.weight_g) > 0 && Number(it.price) > 0) &&
+    form.items.every((it) => !!it.purity && Number(it.weight_g) > 0 && Number(it.price) > 0) &&
     (form.kind === "beli" || (!!form.institution.trim() && redeem > 0)) &&
     paid >= 0 &&
     cash >= 0 &&
@@ -186,7 +185,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     <small className="sub">{r.staff}</small>
                   </td>
                   <td className="hide-sm">{r.agent ?? "—"}</td>
-                  <td className="r hide-sm">{grams(r.gold_g + r.suasa_g + r.silver_g)}</td>
+                  <td className="r hide-sm">{grams(r.gold_g + r.silver_g)}</td>
                   <td className="r">
                     <b>{rm(r.paid_sen)}</b>
                   </td>
@@ -207,7 +206,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
       )}
 
       {open && (
-        <Drawer title="Resit baru" subtitle={form.kind === "pajak" ? "Tebus surat pajak" : "Belian emas, suasa & perak"} onClose={() => setOpen(false)}>
+        <Drawer title="Resit baru" subtitle={form.kind === "pajak" ? "Tebus surat pajak" : "Belian emas & perak"} onClose={() => setOpen(false)}>
           <Steps
             submitLabel="Simpan resit"
             onSubmit={save}
@@ -265,10 +264,16 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                             label="Logam"
                             value={it.metal}
                             placeholder="Pilih"
-                            onChange={(v) => v && setItem(i, { metal: v as Metal, purity: PURITY[v as Metal][0] })}
+                            onChange={(v) => v && setItem(i, { metal: v as Metal, purity: "" })}
                             options={(Object.keys(METAL_LABEL) as Metal[]).map((m) => ({ value: m, label: METAL_LABEL[m] }))}
                           />
-                          <Select label="Ketulenan" value={it.purity} onChange={(v) => setItem(i, { purity: v })} options={PURITY[it.metal].map((p) => ({ value: p, label: p }))} />
+                          <Select
+                            label="Mutu"
+                            value={it.purity}
+                            onChange={(v) => setItem(i, { purity: v })}
+                            placeholder="Pilih mutu"
+                            options={purities.filter((p) => p.metal === it.metal).map((p) => ({ value: p.name, label: p.name }))}
+                          />
                           <Field label="Berat (g)" value={it.weight_g} onChange={(v) => setItem(i, { weight_g: v })} inputMode="decimal" placeholder="0.00" />
                           <Field label="Harga segram (RM)" value={it.price} onChange={(v) => setItem(i, { price: v })} inputMode="decimal" placeholder="0.00" />
                         </div>

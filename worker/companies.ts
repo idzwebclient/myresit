@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { type App, fail } from "./auth";
 import * as check from "./check";
+import { DEFAULT_PURITIES } from "./settings";
 
 const companies = new Hono<App>();
 
@@ -32,7 +33,8 @@ companies.post("/", async (c) => {
     "INSERT INTO companies (name, ssm, address, phone, logo_key, code) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
   )
     .bind(...fields(body), code)
-    .first();
+    .first<{ id: number }>();
+  await c.env.DB.batch(DEFAULT_PURITIES.map(([metal, name]) => c.env.DB.prepare("INSERT INTO purities (company_id, metal, name) VALUES (?, ?, ?)").bind(row!.id, metal, name)));
   return c.json(row);
 });
 

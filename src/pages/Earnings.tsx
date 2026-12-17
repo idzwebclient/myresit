@@ -85,8 +85,8 @@ export default function Earnings({ me }: { me: Me }) {
           <div className="metals">
             {[
               { label: "Emas", value: data.gold },
-              { label: "Suasa", value: data.suasa },
               { label: "Perak", value: data.silver },
+              { label: "Jumlah berat", value: data.gold + data.silver },
             ].map((m) => (
               <div key={m.label} className="metal">
                 <span className="kpi-label">

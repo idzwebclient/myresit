@@ -66,7 +66,6 @@ export type ReceiptRow = {
   kind: "beli" | "pajak";
   paid_sen: number;
   gold_g: number;
-  suasa_g: number;
   silver_g: number;
   created_at: string;
   customer: string;
@@ -83,7 +82,6 @@ export type ReceiptDetail = {
   number: string;
   kind: "beli" | "pajak";
   gold_g: number;
-  suasa_g: number;
   silver_g: number;
   value_sen: number;
   redeem_sen: number;
@@ -122,7 +120,7 @@ export type ReceiptDetail = {
   address: string;
   agent: string | null;
   agent_phone: string | null;
-  items: { metal: "emas" | "suasa" | "perak"; purity: string; weight_g: number; price_sen: number; amount_sen: number }[];
+  items: { metal: "emas" | "perak"; purity: string; weight_g: number; price_sen: number; amount_sen: number }[];
 };
 
 export type Withdrawal = {
@@ -144,7 +142,6 @@ export type Withdrawal = {
 export type Wallet = {
   count: number;
   gold: number;
-  suasa: number;
   silver: number;
   own: number;
   team: number;
@@ -157,7 +154,11 @@ export type Wallet = {
   downline: { id: number; name: string; phone: string; count: number; grams: number; earned: number }[];
 };
 
-type Sums = { count: number; paid: number; gold: number; suasa: number; silver: number };
+export type Purity = { id: number; metal: "emas" | "perak"; name: string };
+
+export type Settings = { purities: Purity[]; rate_gold: number; rate_silver: number };
+
+type Sums = { count: number; paid: number; gold: number; silver: number };
 export type StatRow = Sums & { id?: number; name: string; code?: string; state?: string; manager?: string | null; role?: Role; branch?: string };
 
 export type Stats = {

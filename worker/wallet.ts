@@ -19,11 +19,10 @@ wallet.get("/", async (c) => {
     c.env.DB.prepare(
       `SELECT COUNT(CASE WHEN agent_id = ?1 THEN 1 END) AS count,
          COALESCE(SUM(CASE WHEN agent_id = ?1 THEN gold_g END), 0) AS gold,
-         COALESCE(SUM(CASE WHEN agent_id = ?1 THEN suasa_g END), 0) AS suasa,
          COALESCE(SUM(CASE WHEN agent_id = ?1 THEN silver_g END), 0) AS silver,
          COALESCE(SUM(CASE WHEN agent_id = ?1 THEN commission_sen END), 0) AS own,
          COALESCE(SUM(CASE WHEN recruiter_id = ?1 THEN override_sen END), 0) AS team,
-         COALESCE(SUM(CASE WHEN recruiter_id = ?1 THEN gold_g + suasa_g + silver_g END), 0) AS team_g
+         COALESCE(SUM(CASE WHEN recruiter_id = ?1 THEN gold_g + silver_g END), 0) AS team_g
        FROM receipts WHERE agent_id = ?1 OR recruiter_id = ?1`,
     ).bind(me),
     c.env.DB.prepare(
@@ -37,7 +36,7 @@ wallet.get("/", async (c) => {
     ).bind(me),
     c.env.DB.prepare(
       `SELECT u.id, u.name, u.phone, COUNT(r.id) AS count,
-         COALESCE(SUM(r.gold_g + r.suasa_g + r.silver_g), 0) AS grams, COALESCE(SUM(r.override_sen), 0) AS earned
+         COALESCE(SUM(r.gold_g + r.silver_g), 0) AS grams, COALESCE(SUM(r.override_sen), 0) AS earned
        FROM users u LEFT JOIN receipts r ON r.agent_id = u.id AND r.recruiter_id = u.recruited_by
        WHERE u.recruited_by = ? AND u.role = 'agent' GROUP BY u.id ORDER BY earned DESC, u.name`,
     ).bind(me),

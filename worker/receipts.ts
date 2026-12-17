@@ -6,7 +6,7 @@ import { companyFor, receiptScope } from "./scope";
 
 const receipts = new Hono<App>();
 
-const METALS = ["emas", "suasa", "perak"] as const;
+const METALS = ["emas", "perak"] as const;
 const MAKERS = ["partner", "manager", "staff"];
 const sen = (value: unknown) => Math.round(Number(value) * 100);
 
@@ -34,7 +34,7 @@ receipts.get("/", async (c) => {
   const company = await companyFor(c, c.req.query("company"));
   const [scope, args] = receiptScope(user);
   const { results } = await c.env.DB.prepare(
-    `SELECT r.id, r.number, r.kind, r.paid_sen, r.gold_g, r.suasa_g, r.silver_g, datetime(r.created_at, '+8 hours') AS created_at,
+    `SELECT r.id, r.number, r.kind, r.paid_sen, r.gold_g, r.silver_g, datetime(r.created_at, '+8 hours') AS created_at,
        r.sent_customer_at, r.sent_agent_at,
        cu.name AS customer, cu.phone, b.name AS branch, s.name AS staff, a.name AS agent
      FROM receipts r
@@ -67,6 +67,7 @@ receipts.post("/", async (c) => {
   const icNo = check.ic(customerBody);
   const address = check.optional(customerBody, "address");
 
+  const { results: allowed } = await c.env.DB.prepare("SELECT metal, name FROM purities WHERE company_id = ? AND active = 1").bind(company).all<{ metal: string; name: string }>();
   const rawItems = Array.isArray(body.items) ? (body.items as Record<string, unknown>[]) : [];
   if (!rawItems.length) fail(400, "Masukkan sekurang-kurangnya satu barang");
   if (rawItems.length > 8) fail(400, "Maksimum 8 barang satu resit");
@@ -76,7 +77,9 @@ receipts.post("/", async (c) => {
     if (!(weight > 0 && weight <= 100000)) fail(400, "Berat barang tidak sah");
     const price = sen(item.price);
     if (!(price >= 0)) fail(400, "Harga segram tidak sah");
-    return { metal, purity: check.optional(item, "purity", 20), weight, price, amount: Math.round(weight * price) };
+    const purity = check.text(item, "purity", "Mutu", 20);
+    if (!allowed.some((a) => a.metal === metal && a.name === purity)) fail(400, `Mutu ${purity} tiada dalam senarai`);
+    return { metal, purity, weight, price, amount: Math.round(weight * price) };
   });
 
   const total = (metal: string) => Math.round(items.filter((i) => i.metal === metal).reduce((a, i) => a + i.weight, 0) * 100) / 100;
@@ -108,11 +111,10 @@ receipts.post("/", async (c) => {
   const agent = existing?.agent_id
     ? await db.prepare("SELECT id, recruited_by FROM users WHERE id = ? AND role = 'agent' AND active = 1").bind(existing.agent_id).first<{ id: number; recruited_by: number | null }>()
     : null;
-  const rates = (await db.prepare("SELECT rate_gold, rate_suasa, rate_silver FROM companies WHERE id = ?").bind(company).first<{ rate_gold: number; rate_suasa: number; rate_silver: number }>())!;
+  const rates = (await db.prepare("SELECT rate_gold, rate_silver FROM companies WHERE id = ?").bind(company).first<{ rate_gold: number; rate_silver: number }>())!;
   const gold = total("emas");
-  const suasa = total("suasa");
   const silver = total("perak");
-  const commission = agent ? Math.round(gold * rates.rate_gold + suasa * rates.rate_suasa + silver * rates.rate_silver) : 0;
+  const commission = agent ? Math.round(gold * rates.rate_gold + silver * rates.rate_silver) : 0;
   const override = agent?.recruited_by ? commission : 0;
   const token = crypto.randomUUID().replaceAll("-", "");
 
@@ -120,14 +122,14 @@ receipts.post("/", async (c) => {
     db.prepare("UPDATE branches SET receipt_seq = receipt_seq + 1 WHERE id = ?").bind(branchId),
     db
       .prepare(
-        `INSERT INTO receipts (company_id, branch_id, staff_id, customer_id, agent_id, recruiter_id, kind, gold_g, suasa_g, silver_g,
+        `INSERT INTO receipts (company_id, branch_id, staff_id, customer_id, agent_id, recruiter_id, kind, gold_g, silver_g,
            value_sen, redeem_sen, loan_sen, paid_sen, cash_sen, transfer_sen, bank_name, bank_account, bank_holder,
            institution, commission_sen, override_sen, item_key, ic_key, video_key, still_key, transfer_key, note, token, number)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
            (SELECT co.code || b.code || '-' || printf('%06d', b.receipt_seq) FROM branches b JOIN companies co ON co.id = b.company_id WHERE b.id = ?))`,
       )
       .bind(
-        company, branchId, user.id, customerId, agent?.id ?? null, agent?.recruited_by ?? null, kind, gold, suasa, silver,
+        company, branchId, user.id, customerId, agent?.id ?? null, agent?.recruited_by ?? null, kind, gold, silver,
         value, redeem, loan, paid, cash, transfer, ...bank, kind === "pajak" ? check.text(body, "institution", "Institusi") : "", commission, override,
         ...keys, transferKey, check.optional(body, "note"), token, branchId,
       ),
@@ -144,7 +146,7 @@ receipts.post("/", async (c) => {
 export async function receiptDetail(db: D1Database, where: string, ...args: unknown[]) {
   const receipt = await db
     .prepare(
-      `SELECT r.id, r.number, r.kind, r.gold_g, r.suasa_g, r.silver_g, r.value_sen, r.redeem_sen, r.loan_sen, r.paid_sen,
+      `SELECT r.id, r.number, r.kind, r.gold_g, r.silver_g, r.value_sen, r.redeem_sen, r.loan_sen, r.paid_sen,
          r.cash_sen, r.transfer_sen, r.bank_name, r.bank_account, r.bank_holder, r.institution, r.commission_sen,
          r.item_key, r.ic_key, r.video_key, r.still_key, r.transfer_key, r.note, r.token, r.sent_customer_at, r.sent_agent_at,
          datetime(r.created_at, '+8 hours') AS created_at,

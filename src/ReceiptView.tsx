@@ -8,14 +8,14 @@ type Media = "item" | "ic" | "still" | "logo";
 
 const PAGE_W = 794;
 const PAGE_H = 1123;
-const METAL = { emas: "Emas", suasa: "Suasa", perak: "Perak" };
+const METAL = { emas: "Emas", perak: "Perak" };
 
 export const publicLink = (r: ReceiptDetail) => `${location.origin}/r/${r.token}`;
 
 const waNumber = (phone: string) => `6${phone.replace(/\D/g, "")}`;
 
 export function waLink(r: ReceiptDetail, to: "customer" | "agent") {
-  const total = grams(r.gold_g + r.suasa_g + r.silver_g);
+  const total = grams(r.gold_g + r.silver_g);
   const text =
     to === "customer"
       ? `Assalamualaikum ${r.customer},\nTerima kasih kerana berurusan dengan ${r.company} (${r.branch}).\n\nNo. resit: ${r.number}\nBaki dibayar: ${rm(r.paid_sen)}\n\nResit penuh: ${publicLink(r)}`
@@ -116,7 +116,7 @@ export default function ReceiptView({ r, media }: { r: ReceiptDetail; media: (ki
               <tr key={i}>
                 <td>
                   <span className="doc-n">{i + 1}</span>
-                  {METAL[it.metal]} {it.purity !== "Suasa" && it.purity}
+                  {METAL[it.metal]} {it.purity}
                 </td>
                 <td className="r">{grams(it.weight_g)}</td>
                 <td className="r">{rm(it.price_sen)}</td>

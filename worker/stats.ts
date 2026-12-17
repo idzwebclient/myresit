@@ -9,7 +9,7 @@ const LOCAL = "datetime(r.created_at, '+8 hours')";
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 
 const SUMS = `COUNT(*) AS count, COALESCE(SUM(r.paid_sen), 0) AS paid, COALESCE(SUM(r.gold_g), 0) AS gold,
-  COALESCE(SUM(r.suasa_g), 0) AS suasa, COALESCE(SUM(r.silver_g), 0) AS silver`;
+  COALESCE(SUM(r.silver_g), 0) AS silver`;
 
 stats.get("/", async (c) => {
   const user = c.get("user");

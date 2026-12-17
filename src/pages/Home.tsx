@@ -83,8 +83,8 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
   const metals = t
     ? [
         { label: "Emas", value: t.gold },
-        { label: "Suasa", value: t.suasa },
         { label: "Perak", value: t.silver },
+        { label: "Jumlah berat", value: t.gold + t.silver },
       ]
     : [];
 
@@ -117,7 +117,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
           </span>
           <span>
             <b>Buat resit baru</b>
-            <small>Belian emas, suasa, perak atau tebus surat pajak · 3 langkah</small>
+            <small>Belian emas & perak atau tebus surat pajak · 3 langkah</small>
           </span>
           <Icon name="chevron" size={22} />
         </button>
@@ -236,7 +236,6 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
                       <th className="r">Resit</th>
                       <th className="r">Belian</th>
                       <th className="r">Emas</th>
-                      <th className="r">Suasa</th>
                       <th className="r">Perak</th>
                     </tr>
                   </thead>
@@ -254,7 +253,6 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
                           {rm(r.paid)}
                         </td>
                         <td className="r">{grams(r.gold)}</td>
-                        <td className="r">{grams(r.suasa)}</td>
                         <td className="r">{grams(r.silver)}</td>
                       </tr>
                     ))}
