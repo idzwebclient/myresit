@@ -25,5 +25,12 @@
       "binding": "FILES",
       "bucket_name": "myrisit-files"
     }
+  ],
+  "services": [
+    {
+      "binding": "MARKET",
+      "service": "goldsilver",
+      "remote": true
+    }
   ]
 }

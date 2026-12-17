@@ -98,7 +98,7 @@ settings.get("/prices", async (c) => {
   const user = c.get("user");
   if (!["agent", "hq"].includes(user.role)) fail(403, "Tiada kebenaran");
   if (user.role === "agent" && !(await enabled(c.env.DB, user.company_id, "agent"))) fail(403, "Ciri Agent tidak diaktifkan");
-  const res = await fetch(MARKET, { cf: { cacheTtl: 60, cacheEverything: true } });
+  const res = await c.env.MARKET.fetch(MARKET);
   if (!res.ok) fail(502, "Harga pasaran tidak dapat dimuatkan. Cuba sebentar lagi.");
   const market = (await res.json()) as { gold: { sell: number }; silver: { buy: number }; updated_at: string };
   const [company, purities] = await c.env.DB.batch([
