@@ -25,6 +25,22 @@ receipts.get("/branches", async (c) => {
   return c.json(results);
 });
 
+receipts.get("/phones", async (c) => {
+  if (!MAKERS.includes(c.get("user").role)) fail(403, "Tiada kebenaran");
+  const company = await companyFor(c, c.req.query("company"));
+  const digits = (c.req.query("q") ?? "").replace(/\D/g, "").slice(0, 11);
+  if (digits.length < 3) return c.json([]);
+  const { results } = await c.env.DB.prepare(
+    `SELECT phone, name FROM customers WHERE company_id = ?1 AND phone LIKE ?2
+     UNION SELECT phone, name FROM users WHERE company_id = ?1 AND role = 'agent' AND phone LIKE ?2
+     ORDER BY phone LIMIT 6`,
+  )
+    .bind(company, `${digits}%`)
+    .all<{ phone: string; name: string }>();
+  const seen = new Set<string>();
+  return c.json(results.filter((r) => !seen.has(r.phone) && seen.add(r.phone)));
+});
+
 receipts.get("/customer", async (c) => {
   if (!MAKERS.includes(c.get("user").role)) fail(403, "Tiada kebenaran");
   const company = await companyFor(c, c.req.query("company"));

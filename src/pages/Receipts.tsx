@@ -104,6 +104,17 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   }, [query, company]);
 
   const phone = form.phone.replace(/\D/g, "");
+  const [phones, setPhones] = useState<{ phone: string; name: string }[]>([]);
+  useEffect(() => {
+    if (phone.length < 3 || !canMake) return setPhones([]);
+    let live = true;
+    const timer = setTimeout(() => api<typeof phones>(`/receipts/phones?company=${company}&q=${phone}`).then((list) => live && setPhones(list)), 200);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [phone]);
+  const suggest = phones.some((p) => p.phone === phone) ? [] : phones;
   const filled = useRef("");
   useEffect(() => {
     setAgent(null);
@@ -320,7 +331,17 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                       options={branches.map((b) => ({ value: b.id, label: `${b.name} · ${b.state}${b.id === me.user.branch_id ? " (cawangan sendiri)" : ""}` }))}
                     />
                     {!!me.user.branch_id && form.branch_id !== String(me.user.branch_id) && form.branch_id && <p className="agent-tag">Anda sedang ganti di cawangan lain. Resit akan direkod di cawangan ini.</p>}
-                    <Field label="No. telefon" value={form.phone} onChange={set("phone")} inputMode="tel" placeholder="0123456789" />
+                    <Field label="No. telefon" value={form.phone} onChange={set("phone")} inputMode="tel" autoComplete="off" placeholder="0123456789" />
+                    {suggest.length > 0 && (
+                      <div className="phone-pick" role="list" aria-label="Customer sedia ada">
+                        {suggest.map((p) => (
+                          <button key={p.phone} type="button" role="listitem" onClick={() => set("phone")(p.phone)}>
+                            <span className="mono">{p.phone}</span>
+                            <b>{p.name || "Tiada nama"}</b>
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     {repeat && (
                       <p className={repeat.visits ? "agent-tag repeat" : "agent-tag"}>
                         <Icon name="receipt" size={16} />

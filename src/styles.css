@@ -1988,6 +1988,45 @@ select {
   font-size: 0.88rem;
 }
 
+.phone-pick {
+  display: grid;
+  margin: -6px 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.phone-pick button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-top: 1px solid var(--line);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.phone-pick button:first-child {
+  border-top: 0;
+}
+
+.phone-pick button:hover,
+.phone-pick button:focus-visible {
+  background: rgb(201 162 39 / 14%);
+}
+
+.phone-pick b {
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+
 .sum {
   display: grid;
   grid-template-columns: 1fr auto;

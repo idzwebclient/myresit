@@ -73,6 +73,7 @@ export function useCamera(facing: "user" | "environment", audio = false) {
 
   useEffect(() => {
     let live: MediaStream | null = null;
+    let gone = false;
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Kamera tidak disokong pada peranti ini.");
       return;
@@ -80,11 +81,15 @@ export function useCamera(facing: "user" | "environment", audio = false) {
     navigator.mediaDevices
       .getUserMedia({ video: audio ? { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } : { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio })
       .then((s) => {
+        if (gone) return s.getTracks().forEach((t) => t.stop());
         live = s;
         setStream(s);
       })
       .catch(() => setError("Kamera tidak dapat dibuka. Benarkan akses kamera atau pilih fail."));
-    return () => live?.getTracks().forEach((t) => t.stop());
+    return () => {
+      gone = true;
+      live?.getTracks().forEach((t) => t.stop());
+    };
   }, [facing, audio]);
 
   useEffect(() => {
