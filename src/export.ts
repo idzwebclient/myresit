@@ -72,6 +72,47 @@ const COLUMNS: [string, (r: ReportRow) => unknown][] = [
 export const toCsv = (rows: ReportRow[]) =>
   "﻿" + [COLUMNS.map(([h]) => cell(h)).join(","), ...rows.map((r) => COLUMNS.map(([, get]) => cell(get(r))).join(","))].join("\r\n");
 
+export type ClaimRow = {
+  claim_date: string;
+  category: string;
+  amount_sen: number;
+  purpose: string;
+  status: "pending" | "approved" | "rejected";
+  remark: string;
+  created_at: string;
+  decided_at: string | null;
+  company: string;
+  claimant: string;
+  claimant_role: string;
+  phone: string;
+  branch: string | null;
+  state: string | null;
+  decided_name: string | null;
+};
+
+const CLAIM_STATUS = { pending: "Menunggu", approved: "Lulus", rejected: "Tidak lulus" };
+
+const CLAIM_COLUMNS: [string, (r: ClaimRow) => unknown][] = [
+  ["Tarikh kos", (r) => r.claim_date],
+  ["Syarikat", (r) => r.company],
+  ["Negeri", (r) => r.state],
+  ["Cawangan", (r) => r.branch],
+  ["Pemohon", (r) => r.claimant],
+  ["Jawatan", (r) => r.claimant_role],
+  ["No. telefon", (r) => phoneText(r.phone)],
+  ["Kategori", (r) => r.category],
+  ["Tujuan", (r) => r.purpose],
+  ["Jumlah (RM)", (r) => ringgit(r.amount_sen)],
+  ["Status", (r) => CLAIM_STATUS[r.status]],
+  ["Diputuskan oleh", (r) => r.decided_name],
+  ["Tarikh keputusan", (r) => r.decided_at],
+  ["Catatan / sebab", (r) => r.remark],
+  ["Dihantar pada", (r) => r.created_at],
+];
+
+export const claimsCsv = (rows: ClaimRow[]) =>
+  "\uFEFF" + [CLAIM_COLUMNS.map(([h]) => cell(h)).join(","), ...rows.map((r) => CLAIM_COLUMNS.map(([, get]) => cell(get(r))).join(","))].join("\r\n");
+
 export function save(blob: Blob, name: string) {
   const url = URL.createObjectURL(blob);
   const a = Object.assign(document.createElement("a"), { href: url, download: name });

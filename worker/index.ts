@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { HTTPException } from "hono/http-exception";
 import { type App, requireUser } from "./auth";
 import branches from "./branches";
+import claims from "./claims";
 import companies from "./companies";
 import customers from "./customers";
 import files from "./files";
@@ -35,6 +36,7 @@ app.use("/wallet/*", requireUser);
 app.use("/settings/*", requireUser);
 app.use("/customers/*", requireUser);
 app.use("/reports/*", requireUser);
+app.use("/claims/*", requireUser);
 app.route("/companies", companies);
 app.route("/branches", branches);
 app.route("/users", users);
@@ -44,6 +46,7 @@ app.route("/wallet", wallet);
 app.route("/settings", settings);
 app.route("/customers", customers);
 app.route("/reports", reports);
+app.route("/claims", claims);
 
 app.notFound((c) => c.json({ error: "Tidak dijumpai" }, 404));
 app.onError((err, c) => {

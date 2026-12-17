@@ -3349,3 +3349,105 @@ a.btn {
   background: var(--surface);
   border-color: var(--gold);
 }
+
+.callout.bad {
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-color: transparent;
+}
+
+.pad {
+  padding: 20px;
+}
+
+.claim-photo {
+  display: block;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg);
+}
+
+.claim-photo img {
+  display: block;
+  width: 100%;
+  max-height: 360px;
+  object-fit: contain;
+}
+
+.report-kpis .metal small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.78rem;
+}
+
+.claim-table td .clip {
+  max-width: 220px;
+}
+
+.claim-photo + .mini {
+  margin-top: 16px;
+}
+
+.claim-photo ~ .mini {
+  margin-bottom: 16px;
+}
+
+@media (max-width: 899px) {
+  .report-kpis > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .claim-table,
+  .claim-table tbody {
+    display: block;
+  }
+
+  .claim-table thead {
+    display: none;
+  }
+
+  .claim-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "who amount"
+      "what status"
+      "date date";
+    gap: 6px 12px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--line-2);
+  }
+
+  .claim-table tbody td {
+    display: block;
+    padding: 0 !important;
+    border: 0;
+  }
+
+  .claim-table td:nth-child(1) {
+    grid-area: date;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+
+  .claim-table td:nth-child(2) {
+    grid-area: who;
+  }
+
+  .claim-table td:nth-child(3) {
+    grid-area: what;
+  }
+
+  .claim-table td:nth-child(4) {
+    grid-area: amount;
+  }
+
+  .claim-table td:nth-child(5) {
+    grid-area: status;
+  }
+
+  .claim-table td .clip {
+    max-width: none;
+  }
+}

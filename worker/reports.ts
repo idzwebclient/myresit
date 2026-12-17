@@ -91,4 +91,35 @@ reports.get("/receipts", async (c) => {
   return c.json(results.map((r) => ({ ...r, items: byReceipt.get(r.id) ?? [] })));
 });
 
+reports.get("/claims", async (c) => {
+  const q = c.req.query();
+  const company = companyOf(c, q.company);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(q.from ?? "") || !/^\d{4}-\d{2}-\d{2}$/.test(q.to ?? "") || q.from! > q.to!) fail(400, "Pilih tarikh yang sah");
+  const filters: [string, unknown][] = [
+    ["cl.claim_date >= ?", q.from],
+    ["cl.claim_date <= ?", q.to],
+  ];
+  if (company) filters.push(["cl.company_id = ?", company]);
+  if (q.state) filters.push(["COALESCE(b.state, u.state) = ?", q.state]);
+  if (Number(q.branch)) filters.push(["cl.branch_id = ?", Number(q.branch)]);
+  if (Number(q.partner)) filters.push(["(b.partner_id = ? OR cl.user_id = ?)", Number(q.partner)]);
+  if (Number(q.staff)) filters.push(["cl.user_id = ?", Number(q.staff)]);
+  const where = filters.map(([sql]) => sql).join(" AND ");
+  const args = filters.flatMap(([sql, value]) => (sql.includes("OR cl.user_id") ? [value, value] : [value]));
+  const { results } = await c.env.DB.prepare(
+    `SELECT cl.claim_date, cl.category, cl.amount_sen, cl.purpose, cl.status, cl.remark, cl.receipt_key,
+       datetime(cl.created_at, '+8 hours') AS created_at, datetime(cl.decided_at, '+8 hours') AS decided_at,
+       co.name AS company, u.name AS claimant, u.role AS claimant_role, u.phone, b.name AS branch, COALESCE(b.state, u.state) AS state, d.name AS decided_name
+     FROM claims cl
+     JOIN companies co ON co.id = cl.company_id
+     JOIN users u ON u.id = cl.user_id
+     LEFT JOIN branches b ON b.id = cl.branch_id
+     LEFT JOIN users d ON d.id = cl.decided_by
+     WHERE ${where} ORDER BY cl.claim_date, cl.id LIMIT ${LIMIT}`,
+  )
+    .bind(...args)
+    .all();
+  return c.json(results);
+});
+
 export default reports;

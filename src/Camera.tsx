@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { draw, encode, PHOTO_EDGE } from "./image";
 
-export type Shot = "face" | "ic" | "item" | "slip";
+export type Shot = "face" | "ic" | "item" | "slip" | "bill";
 
 const GUIDE: Record<Shot, { facing: "user" | "environment"; hint: string; title: string }> = {
   face: { facing: "user", hint: "Letakkan muka di dalam bujur", title: "Gambar muka" },
   ic: { facing: "environment", hint: "Letakkan IC tepat di dalam kotak", title: "Gambar IC" },
   item: { facing: "environment", hint: "Letakkan barang di tengah kotak", title: "Gambar barang" },
   slip: { facing: "environment", hint: "Letakkan slip atau skrin transfer di dalam kotak", title: "Bukti bank transfer" },
+  bill: { facing: "environment", hint: "Letakkan resit minyak, tol atau bil di dalam kotak", title: "Resit kos" },
 };
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -25,7 +26,7 @@ export function guideBox(shot: Shot, width: number, height: number): Box {
     const h = w * 1.3;
     return { x: (width - w) / 2, y: (height - h) / 2 - 20, w, h };
   }
-  if (shot === "slip") {
+  if (shot === "slip" || shot === "bill") {
     const h = Math.min(height * 0.72, 640);
     const w = Math.min(width * 0.8, h / 1.5);
     return { x: (width - w) / 2, y: (height - h) / 2, w, h };

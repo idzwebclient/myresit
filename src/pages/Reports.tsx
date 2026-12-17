@@ -2,7 +2,7 @@
 import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { api, type Company, fileUrl, type Me } from "../api";
-import { backup, estimateMb, phoneText, type ReportRow, save, toCsv } from "../export";
+import { backup, type ClaimRow, claimsCsv, estimateMb, phoneText, type ReportRow, save, toCsv } from "../export";
 import { count, dateOf, grams, rmSen, today } from "../format";
 import { Icon } from "../icons";
 import ReceiptView from "../ReceiptView";
@@ -111,6 +111,17 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
     .filter(Boolean)
     .join(" · ");
   const fileBase = `myrisit-${f.from}-hingga-${f.to}`;
+
+  async function claimsFile() {
+    try {
+      const query = new URLSearchParams(Object.entries(f).filter(([k, v]) => v && !["agent", "kind"].includes(k))).toString();
+      const data = await api<ClaimRow[]>(`/reports/claims?${query}`);
+      if (!data.length) return toast("Tiada tuntutan kos dalam tempoh ini");
+      save(new Blob([claimsCsv(data)], { type: "text/csv;charset=utf-8" }), `myrisit-kos-${f.from}-hingga-${f.to}.csv`);
+    } catch (e) {
+      toast((e as Error).message);
+    }
+  }
 
   async function runBackup() {
     setProgress(0);
@@ -232,7 +243,10 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
             </div>
             <div className="export-actions">
               <button type="button" className="btn ghost" onClick={() => save(new Blob([toCsv(list)], { type: "text/csv;charset=utf-8" }), `${fileBase}.csv`)}>
-                <Icon name="receipt" size={18} /> CSV (Excel)
+                <Icon name="receipt" size={18} /> CSV resit
+              </button>
+              <button type="button" className="btn ghost" onClick={claimsFile}>
+                <Icon name="wallet" size={18} /> CSV tuntutan kos
               </button>
               <button type="button" className="btn ghost" onClick={() => setPrinting("report")} disabled={!!printing}>
                 <Icon name="print" size={18} /> Laporan PDF

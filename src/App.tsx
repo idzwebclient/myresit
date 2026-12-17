@@ -4,6 +4,7 @@ import { ROLE_LABEL } from "../shared/roles";
 import { api, type Company, fileUrl, type Me, type Session } from "./api";
 import { Icon, type IconName } from "./icons";
 import Branches from "./pages/Branches";
+import Claims from "./pages/Claims";
 import Companies from "./pages/Companies";
 import Customers from "./pages/Customers";
 import Home from "./pages/Home";
@@ -19,7 +20,7 @@ import Settings from "./pages/Settings";
 import Users from "./pages/Users";
 import { Avatar, ToastProvider } from "./ui";
 
-export type Page = "home" | "receipts" | "customers" | "prices" | "earnings" | "payouts" | "settings" | "users" | "branches" | "companies" | "reports" | "profile";
+export type Page = "home" | "receipts" | "customers" | "prices" | "earnings" | "payouts" | "settings" | "users" | "branches" | "companies" | "reports" | "claims" | "profile";
 
 const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (me: Me) => boolean }[] = [
   { page: "home", label: "Utama", icon: "home", show: () => true },
@@ -27,6 +28,7 @@ const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (m
   { page: "customers", label: "Customer", icon: "user", show: (me) => me.user.role === "agent" },
   { page: "prices", label: "Harga", icon: "gem", show: (me) => me.user.role === "agent" },
   { page: "earnings", label: "Pendapatan", icon: "wallet", show: (me) => me.user.role === "agent" },
+  { page: "claims", label: "Tuntutan kos", short: "Kos", icon: "wallet", show: (me) => me.user.role !== "agent" },
   { page: "payouts", label: "Withdraw", icon: "wallet", show: (me) => me.user.role === "hq" },
   { page: "companies", label: "Syarikat", icon: "building", show: (me) => ["owner", "hq"].includes(me.user.role) },
   { page: "branches", label: "Cawangan", icon: "store", show: (me) => !["agent", "staff"].includes(me.user.role) },
@@ -162,6 +164,7 @@ function Shell() {
             <CompanySwitcher companies={companies} value={company} onChange={pick} light />
           </div>
         )}
+        {current === "claims" && <Claims me={me} />}
         {current === "reports" && <Reports me={me} companies={companies} />}
         {current === "companies" && <Companies list={companies} reload={boot} owner={me.user.role === "owner"} />}
         {current === "customers" && <Customers />}
