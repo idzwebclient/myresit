@@ -152,6 +152,16 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 
   const icDigits = form.ic_no.replace(/\D/g, "");
   const icClash = !!known && icDigits.length === 12 && known.ic.replace(/\D/g, "") !== icDigits;
+  const [moved, setMoved] = useState<{ name: string; phone: string; recruiter: string | null } | null>(null);
+  useEffect(() => {
+    setMoved(null);
+    if (icDigits.length !== 12 || !canMake || !agentOn) return;
+    let live = true;
+    api<typeof moved>(`/receipts/agent-ic?company=${company}&ic=${icDigits}&phone=${phone}`).then((found) => live && setMoved(found));
+    return () => {
+      live = false;
+    };
+  }, [icDigits, phone]);
   const customerReady = /^01\d{8,9}$/.test(phone) && !!form.name.trim() && icDigits.length === 12 && !!form.branch_id && (!icClash || confirmIc);
   const itemsReady =
     form.items.every((it) => !!it.purity && (it.purity !== OTHER || !!it.remark.trim()) && Number(it.weight_g) > 0 && (pajak || Number(it.amount) > 0)) &&
@@ -361,6 +371,16 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     )}
                     <Field caps="title" label="Nama penuh" value={form.name} onChange={set("name")} />
                     <Field label="No. IC" value={form.ic_no} onChange={set("ic_no")} inputMode="numeric" placeholder="900101-14-5678" />
+                    {moved && (
+                      <div className="alert">
+                        <p>
+                          No. IC ini milik agent <b>{moved.name}</b> (no. dalam sistem <span className="mono">{moved.phone}</span>). Mungkin dia sudah tukar nombor.
+                        </p>
+                        <p>
+                          Resit ini dikira jualan agent sendiri{moved.recruiter ? <>, komisen kepada <b>{moved.recruiter}</b></> : ", tiada komisen"}. Permohonan tukar no. telefon akan dihantar kepada pegawai atasan.
+                        </p>
+                      </div>
+                    )}
                     {icClash && (
                       <div className="alert">
                         <p>

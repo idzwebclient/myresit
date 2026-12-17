@@ -41,6 +41,24 @@ receipts.get("/phones", async (c) => {
   return c.json(results.filter((r) => !seen.has(r.phone) && seen.add(r.phone)));
 });
 
+const IC = "REPLACE(REPLACE(ic_no, '-', ''), ' ', '')";
+
+receipts.get("/agent-ic", async (c) => {
+  if (!MAKERS.includes(c.get("user").role)) fail(403, "Tiada kebenaran");
+  const company = await companyFor(c, c.req.query("company"));
+  const ic = (c.req.query("ic") ?? "").replace(/\D/g, "");
+  const phone = (c.req.query("phone") ?? "").replace(/\D/g, "");
+  if (ic.length !== 12 || !(await enabled(c.env.DB, company, "agent"))) return c.json(null);
+  const agent = await c.env.DB.prepare(
+    `SELECT u.name, u.phone, rc.name AS recruiter FROM users u
+     LEFT JOIN users rc ON rc.id = u.recruited_by AND rc.role = 'agent' AND rc.active = 1
+     WHERE u.company_id = ? AND u.role = 'agent' AND ${IC.replaceAll("ic_no", "u.ic_no")} = ? AND u.phone <> ?`,
+  )
+    .bind(company, ic, phone)
+    .first();
+  return c.json(agent);
+});
+
 receipts.get("/customer", async (c) => {
   if (!MAKERS.includes(c.get("user").role)) fail(403, "Tiada kebenaran");
   const company = await companyFor(c, c.req.query("company"));
@@ -171,7 +189,11 @@ receipts.post("/", async (c) => {
     .first<{ id: number; agent_id: number | null }>())!;
   const customerId = customer.id;
 
-  const seller = await db.prepare("SELECT id, recruited_by FROM users WHERE company_id = ? AND phone = ? AND role = 'agent'").bind(company, phone).first<{ id: number; recruited_by: number | null }>();
+  type Seller = { id: number; recruited_by: number | null; ic_no: string | null; phone: string };
+  const byPhone = await db.prepare("SELECT id, recruited_by, ic_no, phone FROM users WHERE company_id = ? AND phone = ? AND role = 'agent'").bind(company, phone).first<Seller>();
+  const seller = byPhone && digits(byPhone.ic_no) === digits(icNo)
+    ? byPhone
+    : await db.prepare(`SELECT id, recruited_by, ic_no, phone FROM users WHERE company_id = ? AND role = 'agent' AND ${IC} = ? AND phone <> ?`).bind(company, digits(icNo), phone).first<Seller>();
   const agentId = customer.agent_id && customer.agent_id !== seller?.id ? customer.agent_id : (seller?.recruited_by ?? null);
   const agent = agentId && (await enabled(db, company, "agent"))
     ? await db
@@ -215,6 +237,15 @@ receipts.post("/", async (c) => {
   }
 
   const made = (await db.prepare("SELECT id FROM receipts WHERE token = ?").bind(token).first<{ id: number }>())!;
+  if (seller && seller.phone !== phone)
+    await db
+      .prepare(
+        `INSERT OR IGNORE INTO profile_changes (company_id, user_id, name, phone, reason)
+         SELECT company_id, id, name, ?, 'Dikesan semasa buat resit: agent guna no. telefon baru' FROM users
+         WHERE id = ? AND NOT EXISTS (SELECT 1 FROM users WHERE phone = ?)`,
+      )
+      .bind(phone, seller.id, phone)
+      .run();
   const joined = (await enabled(db, company, "agent")) && (await enrol(db, { company, branchId, phone, name, icNo, recruiter: agent?.id ?? null, photo: keys[3], ic: keys[1], by: user.id }));
   return c.json({ id: made.id, new_agent: joined });
 });
@@ -223,7 +254,7 @@ async function enrol(
   db: D1Database,
   p: { company: number; branchId: number | null; phone: string; name: string; icNo: string; recruiter: number | null; photo: string; ic: string; by: number },
 ) {
-  if (await db.prepare("SELECT 1 FROM users WHERE phone = ?").bind(p.phone).first()) return false;
+  if (await db.prepare(`SELECT 1 FROM users WHERE phone = ? OR (company_id = ? AND ${IC} = ?)`).bind(p.phone, p.company, p.icNo.replace(/\D/g, "")).first()) return false;
   const { results: taken } = await db.prepare("SELECT code FROM users WHERE company_id = ? AND code IS NOT NULL").bind(p.company).all<{ code: string }>();
   const row = await db
     .prepare(
