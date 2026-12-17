@@ -11,6 +11,7 @@
     "run_worker_first": ["/api/*"]
   },
   "observability": { "enabled": true },
+  "triggers": { "crons": ["56 18 * * *"] },
   "d1_databases": [
     {
       "binding": "DB",

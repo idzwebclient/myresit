@@ -5,6 +5,7 @@ import { type App, requireUser } from "./auth";
 import branches from "./branches";
 import changes from "./changes";
 import claims from "./claims";
+import { cleanup } from "./cleanup";
 import companies from "./companies";
 import customers from "./customers";
 import { needs } from "./features";
@@ -62,4 +63,7 @@ app.onError((err, c) => {
   return c.json({ error: "Ralat sistem. Cuba lagi." }, 500);
 });
 
-export default app;
+export default {
+  fetch: app.fetch,
+  scheduled: (_event, env, ctx) => ctx.waitUntil(cleanup(env)),
+} satisfies ExportedHandler<Env>;
