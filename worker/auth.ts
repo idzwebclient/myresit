@@ -3,6 +3,7 @@ import type { Context, Next } from "hono";
 import { getCookie, setCookie, deleteCookie } from "hono/cookie";
 import { HTTPException } from "hono/http-exception";
 import type { Role } from "../shared/roles";
+import { hasSql } from "./features";
 
 export type User = {
   id: number;
@@ -69,7 +70,8 @@ export async function currentUser(c: Context<App>) {
     `SELECT u.id, u.company_id, u.role, u.name, u.phone, u.state, u.branch_id
      FROM sessions s JOIN users u ON u.id = s.user_id
      LEFT JOIN companies co ON co.id = u.company_id
-     WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1 AND (u.company_id IS NULL OR co.active = 1)`,
+     WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1 AND (u.company_id IS NULL OR co.active = 1)
+       AND (u.role <> 'agent' OR ${hasSql("agent")})`,
   )
     .bind(await sha(token), new Date().toISOString())
     .first<User>();

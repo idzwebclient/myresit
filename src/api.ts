@@ -1,15 +1,16 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
+import type { Feature } from "../shared/features";
 import type { Role } from "../shared/roles";
 
 export type Session = Omit<Me, "user"> & { user: Me["user"] | null };
 
 export type Me = {
   user: { id: number; company_id: number | null; role: Role; name: string; phone: string; state: string | null; branch_id: number | null };
-  company: { id: number; name: string; code: string; logo_key: string | null } | null;
+  company: { id: number; name: string; code: string; logo_key: string | null; features: Feature[] } | null;
   branch: { id: number; name: string; code: string } | null;
 };
 
-export type Company = { id: number; name: string; code: string; ssm: string; address: string; phone: string; logo_key: string | null; active: number };
+export type Company = { id: number; name: string; code: string; ssm: string; address: string; phone: string; logo_key: string | null; active: number; features: Feature[] };
 
 export type Branch = {
   id: number;

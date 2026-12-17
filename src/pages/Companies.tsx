@@ -1,19 +1,22 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useState } from "react";
+import { FEATURES, type Feature } from "../../shared/features";
 import { api, type Company, fileUrl } from "../api";
+import FeatureSwitches from "../FeatureSwitches";
 import { Icon } from "../icons";
 import { Drawer, Empty, Field, PageHead, PhotoField, Steps, useToast } from "../ui";
 
-const EMPTY = { name: "", code: "", ssm: "", address: "", phone: "", logo_key: "" };
+const EMPTY = { name: "", code: "", ssm: "", address: "", phone: "", logo_key: "", features: [] as Feature[] };
+const same = (a: Feature[], b: Feature[]) => a.length === b.length && a.every((k) => b.includes(k));
 
 export default function Companies({ list, reload, owner }: { list: Company[]; reload: () => void; owner: boolean }) {
   const [open, setOpen] = useState(false);
   const [edit, setEdit] = useState<Company | null>(null);
-  const [draft, setDraft] = useState({ name: "", ssm: "", address: "", phone: "", logo_key: "", active: true });
+  const [draft, setDraft] = useState({ name: "", ssm: "", address: "", phone: "", logo_key: "", active: true, features: [] as Feature[] });
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const toast = useToast();
-  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const set = (key: Exclude<keyof typeof form, "features">) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   async function save() {
     await api("/companies", { body: form });
@@ -25,7 +28,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
 
   function openEdit(co: Company) {
     setEdit(co);
-    setDraft({ name: co.name, ssm: co.ssm ?? "", address: co.address ?? "", phone: co.phone ?? "", logo_key: co.logo_key ?? "", active: !!co.active });
+    setDraft({ name: co.name, ssm: co.ssm ?? "", address: co.address ?? "", phone: co.phone ?? "", logo_key: co.logo_key ?? "", active: !!co.active, features: co.features });
   }
 
   async function saveEdit() {
@@ -44,7 +47,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
 
   const changed =
     !!edit &&
-    (draft.name !== edit.name || draft.ssm !== (edit.ssm ?? "") || draft.address !== (edit.address ?? "") || draft.phone !== (edit.phone ?? "") || draft.logo_key !== (edit.logo_key ?? "") || draft.active !== !!edit.active);
+    (draft.name !== edit.name || draft.ssm !== (edit.ssm ?? "") || draft.address !== (edit.address ?? "") || draft.phone !== (edit.phone ?? "") || draft.logo_key !== (edit.logo_key ?? "") || draft.active !== !!edit.active || !same(draft.features, edit.features));
 
   return (
     <section>
@@ -85,6 +88,17 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
                 <dd className="mono">{co.ssm || "—"}</dd>
                 <dt>Telefon</dt>
                 <dd className="mono">{co.phone || "—"}</dd>
+                <dt>Ciri</dt>
+                <dd>
+                  <span className="pills">
+                    <span className="pill">Asas</span>
+                    {FEATURES.filter((f) => co.features.includes(f.key)).map((f) => (
+                      <span key={f.key} className="pill ok">
+                        {f.label}
+                      </span>
+                    ))}
+                  </span>
+                </dd>
               </dl>
               <footer className="card-foot">
                 <button type="button" className="btn ghost sm" onClick={() => openEdit(co)}>
@@ -105,6 +119,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
               <Field caps="title" label="Alamat" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
               <Field label="No. telefon" value={draft.phone} onChange={(v) => setDraft({ ...draft, phone: v })} inputMode="tel" />
               <PhotoField label="Logo syarikat" value={draft.logo_key} onChange={(v) => setDraft({ ...draft, logo_key: v })} shot="logo" />
+              {owner && <FeatureSwitches value={draft.features} onChange={(features) => setDraft({ ...draft, features })} />}
               {owner && (
                 <label className="check">
                   <input type="checkbox" checked={!draft.active} onChange={(e) => setDraft({ ...draft, active: !e.target.checked })} />
@@ -152,9 +167,14 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
                 ),
               },
               {
-                title: "Logo",
+                title: "Logo & ciri",
                 ready: true,
-                body: <PhotoField label="Logo syarikat" value={form.logo_key} onChange={set("logo_key")} shot="logo" />,
+                body: (
+                  <>
+                    <PhotoField label="Logo syarikat" value={form.logo_key} onChange={set("logo_key")} shot="logo" />
+                    <FeatureSwitches value={form.features} onChange={(features) => setForm((f) => ({ ...f, features }))} />
+                  </>
+                ),
               },
             ]}
           />

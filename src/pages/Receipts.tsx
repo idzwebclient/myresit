@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
 import { count, grams, rm, rmSen } from "../format";
+import { useFeature } from "../features";
 import { Icon } from "../icons";
 import ReceiptView, { waLink } from "../ReceiptView";
 import { Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast, VideoField } from "../ui";
@@ -60,6 +61,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const set = (key: keyof typeof EMPTY) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const canMake = MAKERS.includes(me.user.role);
   const canSend = me.user.role !== "agent";
+  const agentOn = useFeature("agent");
 
   const load = (term = "") => api<ReceiptRow[]>(`/receipts?company=${company}&q=${encodeURIComponent(term)}`).then(setList);
 
@@ -135,7 +137,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     load(query.trim());
   }
 
-  const pending = (r: ReceiptRow) => !r.sent_customer_at || (!!r.agent && !r.sent_agent_at);
+  const pending = (r: ReceiptRow) => !r.sent_customer_at || (agentOn && !!r.agent && !r.sent_agent_at);
   const waiting = (list ?? []).filter(pending).length;
   const rows = (list ?? []).filter((r) => !unsent || pending(r));
 
@@ -181,7 +183,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                 <th>No. resit</th>
                 <th>Customer</th>
                 <th className="hide-sm">Cawangan</th>
-                <th className="hide-sm">Agent</th>
+                {agentOn && <th className="hide-sm">Agent</th>}
                 <th className="r hide-sm">Berat</th>
                 <th className="r">Dibayar</th>
               </tr>
@@ -203,7 +205,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     <span className="clip">{r.branch}</span>
                     <small className="sub clip">{r.staff}</small>
                   </td>
-                  <td className="hide-sm">{r.agent ?? "—"}</td>
+                  {agentOn && <td className="hide-sm">{r.agent ?? "—"}</td>}
                   <td className="r hide-sm">{grams(r.gold_g + r.silver_g)}</td>
                   <td className="r">
                     <b className="nowrap">{rmSen(r.paid_sen)}</b>
@@ -394,6 +396,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 }
 
 function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: boolean; onClose: () => void; onSent: (to: "customer" | "agent") => void }) {
+  const agentOn = useFeature("agent");
   const [r, setR] = useState<ReceiptDetail | null>(null);
 
   useEffect(() => {
@@ -418,7 +421,7 @@ function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: b
                 <Icon name="send" size={18} /> {r.sent_customer_at ? "Hantar semula ke customer" : "Hantar ke customer"}
               </a>
             )}
-            {canSend && r.agent_phone && (
+            {canSend && agentOn && r.agent_phone && (
               <a className="btn wa" href={waLink(r, "agent")} target="_blank" rel="noopener" onClick={() => sent("agent")}>
                 <Icon name="send" size={18} /> {r.sent_agent_at ? "Hantar semula ke agent" : `Hantar ke agent (${r.agent})`}
               </a>
@@ -430,7 +433,7 @@ function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: b
           {canSend && (
             <p className="send-state no-print">
               <span className={r.sent_customer_at ? "pill ok" : "pill warn"}>Customer: {r.sent_customer_at ? "sudah hantar" : "belum hantar"}</span>
-              {r.agent_phone && <span className={r.sent_agent_at ? "pill ok" : "pill warn"}>Agent: {r.sent_agent_at ? "sudah hantar" : "belum hantar"}</span>}
+              {agentOn && r.agent_phone && <span className={r.sent_agent_at ? "pill ok" : "pill warn"}>Agent: {r.sent_agent_at ? "sudah hantar" : "belum hantar"}</span>}
             </p>
           )}
           {r.video_key && (

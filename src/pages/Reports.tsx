@@ -95,6 +95,8 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
   const partners = options.people.filter((p) => p.role === "partner" && (!f.state || p.state === f.state));
   const staff = options.people.filter((p) => ["staff", "manager", "partner"].includes(p.role) && inScope(p));
   const agents = options.people.filter((p) => p.role === "agent" && (!f.state || p.state === f.state));
+  const picked = companies.filter((c) => !f.company || c.id === Number(f.company));
+  const agentOn = picked.some((c) => c.features.includes("agent"));
 
   const list = rows ?? [];
   const totals = useMemo(
@@ -111,8 +113,9 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
     ["Ikut negeri", groupBy(list, (r) => r.state)],
     ["Ikut cawangan", groupBy(list, (r) => r.branch)],
     ["Ikut staff", groupBy(list, (r) => r.staff)],
-    ["Ikut agent", groupBy(list, (r) => r.agent)],
+    ...(agentOn ? [["Ikut agent", groupBy(list, (r) => r.agent)] as [string, Group[]]] : []),
   ];
+  const fee: [string, string] = agentOn ? ["Komisen agent", rmSen(totals.commission)] : ["Purata resit", rmSen(list.length ? Math.round(totals.paid / list.length) : 0)];
 
   const companyName = owner ? (companies.find((c) => c.id === Number(f.company))?.name ?? "Semua syarikat") : (companies[0]?.name ?? "");
   const scopeLabel = [
@@ -192,6 +195,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
         </option>
       ))}
     </select>,
+    agentOn && (
     <select key="agent" aria-label="Agent" value={f.agent} onChange={(e) => set({ agent: e.target.value })}>
       <option value="">Semua agent</option>
       {agents.map((p) => (
@@ -199,7 +203,8 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
           {p.name}
         </option>
       ))}
-    </select>,
+    </select>
+    ),
   ].filter(Boolean);
 
   return (
@@ -248,7 +253,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
               ["Tebus surat pajak", rmSen(totals.redeem)],
               ["Emas", grams(totals.gold)],
               ["Perak", grams(totals.silver)],
-              ["Komisen agent", rmSen(totals.commission)],
+              fee,
             ].map(([label, value]) => (
               <div key={label} className="metal">
                 <span className="kpi-label">{label}</span>
@@ -352,7 +357,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
                     ["Tebus pajak", rmSen(totals.redeem)],
                     ["Emas", grams(totals.gold)],
                     ["Perak", grams(totals.silver)],
-                    ["Komisen", rmSen(totals.commission)],
+                    fee,
                   ].map(([label, value]) => (
                     <div key={label}>
                       <span>{label}</span>

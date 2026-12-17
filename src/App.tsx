@@ -1,7 +1,9 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useRef, useState } from "react";
+import type { Feature } from "../shared/features";
 import { ROLE_LABEL } from "../shared/roles";
 import { api, type Company, fileUrl, type Me, type Session, SIGNED_OUT } from "./api";
+import { Features } from "./features";
 import { Icon, type IconName } from "./icons";
 import Branches from "./pages/Branches";
 import Claims from "./pages/Claims";
@@ -22,14 +24,14 @@ import { Avatar, ToastProvider } from "./ui";
 
 export type Page = "home" | "receipts" | "customers" | "prices" | "earnings" | "payouts" | "settings" | "users" | "branches" | "companies" | "reports" | "claims" | "profile";
 
-const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (me: Me) => boolean }[] = [
+const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (me: Me, has: (f: Feature) => boolean) => boolean }[] = [
   { page: "home", label: "Utama", icon: "home", show: () => true },
   { page: "receipts", label: "Resit", icon: "receipt", show: () => true },
   { page: "customers", label: "Customer", icon: "user", show: (me) => me.user.role === "agent" },
   { page: "prices", label: "Harga", icon: "gem", show: (me) => me.user.role === "agent" },
   { page: "earnings", label: "Pendapatan", icon: "wallet", show: (me) => me.user.role === "agent" },
   { page: "claims", label: "Tuntutan kos", short: "Kos", icon: "wallet", show: (me) => me.user.role !== "agent" },
-  { page: "payouts", label: "Withdraw", icon: "wallet", show: (me) => me.user.role === "hq" },
+  { page: "payouts", label: "Withdraw", icon: "wallet", show: (me, has) => me.user.role === "hq" && has("agent") },
   { page: "companies", label: "Syarikat", icon: "building", show: (me) => ["owner", "hq"].includes(me.user.role) },
   { page: "branches", label: "Cawangan", icon: "store", show: (me) => !["agent", "staff"].includes(me.user.role) },
   { page: "users", label: "Pengguna", icon: "users", show: (me) => !["staff", "agent"].includes(me.user.role) },
@@ -113,7 +115,8 @@ function Shell() {
   if (gate === "loading") return <div className="boot" aria-busy="true" />;
   if (gate !== "in" || !me) return <Login setup={gate === "setup"} onDone={boot} />;
 
-  const nav = NAV.filter((n) => n.show(me));
+  const features = (me.user.role === "owner" ? companies.find((c) => c.id === company)?.features : me.company?.features) ?? [];
+  const nav = NAV.filter((n) => n.show(me, (f) => features.includes(f)));
   const tabs = nav.filter((n) => n.page !== "profile");
   const current = nav.some((n) => n.page === page) ? page : "home";
   const brand = me.company ?? companies.find((c) => c.id === company) ?? null;
@@ -121,6 +124,7 @@ function Shell() {
   const title = nav.find((n) => n.page === current)!.label;
 
   return (
+    <Features value={features}>
     <div className="app">
       <aside className="sidebar">
         {me.user.role === "owner" ? (
@@ -205,6 +209,7 @@ function Shell() {
         ))}
       </nav>
     </div>
+    </Features>
   );
 }
 

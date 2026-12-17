@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { type App, fail } from "./auth";
 import * as check from "./check";
+import { enabled, hasSql } from "./features";
 import { stored } from "./files";
 import { companyFor, receiptScope } from "./scope";
 
@@ -24,7 +25,8 @@ receipts.get("/customer", async (c) => {
   const phone = check.phone({ phone: c.req.query("phone") });
   const customer = await c.env.DB.prepare(
     `SELECT cu.name, cu.ic_no, cu.address, a.name AS agent_name
-     FROM customers cu LEFT JOIN users a ON a.id = cu.agent_id AND a.active = 1
+     FROM customers cu JOIN companies co ON co.id = cu.company_id
+     LEFT JOIN users a ON a.id = cu.agent_id AND a.active = 1 AND ${hasSql("agent")}
      WHERE cu.company_id = ? AND cu.phone = ?`,
   )
     .bind(company, phone)
@@ -122,7 +124,7 @@ receipts.post("/", async (c) => {
     .first<{ id: number; agent_id: number | null }>())!;
   const customerId = customer.id;
 
-  const agent = customer.agent_id
+  const agent = customer.agent_id && (await enabled(db, company, "agent"))
     ? await db.prepare("SELECT id, recruited_by FROM users WHERE id = ? AND role = 'agent' AND active = 1").bind(customer.agent_id).first<{ id: number; recruited_by: number | null }>()
     : null;
   const rates = (await db.prepare("SELECT rate_gold, rate_silver FROM companies WHERE id = ?").bind(company).first<{ rate_gold: number; rate_silver: number }>())!;

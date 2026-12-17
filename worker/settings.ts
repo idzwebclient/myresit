@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { type App, fail } from "./auth";
 import * as check from "./check";
+import { enabled } from "./features";
 import { companyFor } from "./scope";
 
 const settings = new Hono<App>();
@@ -82,6 +83,7 @@ settings.patch("/upah", async (c) => {
 settings.patch("/rates", async (c) => {
   const user = c.get("user");
   hqOnly(user.role);
+  if (!(await enabled(c.env.DB, user.company_id, "agent"))) fail(403, "Ciri Agent tidak diaktifkan");
   const body = await check.body(c);
   const [gold, silver] = [body.rate_gold, body.rate_silver].map((v) => Math.round(Number(v) * 100));
   if (![gold, silver].every((v) => v >= 0 && v <= 100000)) fail(400, "Kadar komisen tidak sah");
@@ -95,6 +97,7 @@ const TAEL = 37.8;
 settings.get("/prices", async (c) => {
   const user = c.get("user");
   if (!["agent", "hq"].includes(user.role)) fail(403, "Tiada kebenaran");
+  if (user.role === "agent" && !(await enabled(c.env.DB, user.company_id, "agent"))) fail(403, "Ciri Agent tidak diaktifkan");
   const res = await fetch(MARKET, { cf: { cacheTtl: 60, cacheEverything: true } });
   if (!res.ok) fail(502, "Harga pasaran tidak dapat dimuatkan. Cuba sebentar lagi.");
   const market = (await res.json()) as { gold: { sell: number }; silver: { buy: number }; updated_at: string };

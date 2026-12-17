@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { api, type Prices, type Purity, type Settings as Data } from "../api";
 import { rmSen } from "../format";
+import { useFeature } from "../features";
 import { Icon } from "../icons";
 import { PageHead, Skeleton, useToast } from "../ui";
 
@@ -46,6 +47,7 @@ export default function Settings({ company }: { company: number }) {
   const [removed, setRemoved] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
+  const agentOn = useFeature("agent");
 
   async function load(part: Part = "all") {
     const next = await api<Data>(`/settings?company=${company}`);
@@ -132,7 +134,7 @@ export default function Settings({ company }: { company: number }) {
 
   return (
     <section>
-      <PageHead title="Tetapan" subtitle="Harga belian, senarai mutu dan komisen agent" />
+      <PageHead title="Tetapan" subtitle={agentOn ? "Harga belian, senarai mutu dan komisen agent" : "Harga belian dan senarai mutu"} />
 
       <div className="metals market">
         <div className="metal">
@@ -235,30 +237,32 @@ export default function Settings({ company }: { company: number }) {
             );
           })}
 
-          <div className="card flush">
-            <div className="set-head">
-              <div>
-                <h2>Komisen agent</h2>
-                <p className="muted">Bayaran kepada agent untuk setiap gram customernya. Perekrut dapat kadar yang sama untuk customer agent di bawahnya.</p>
+          {agentOn && (
+            <div className="card flush">
+              <div className="set-head">
+                <div>
+                  <h2>Komisen agent</h2>
+                  <p className="muted">Bayaran kepada agent untuk setiap gram customernya. Perekrut dapat kadar yang sama untuk customer agent di bawahnya.</p>
+                </div>
               </div>
+              <div className="set-rates">
+                <div>
+                  <small>Emas</small>
+                  <Unit label="Komisen emas" unit="RM / g" value={rates.rate_gold} onChange={(v) => setRates((r) => ({ ...r, rate_gold: v }))} changed={sen(rates.rate_gold) !== data.rate_gold} />
+                </div>
+                <div>
+                  <small>Perak</small>
+                  <Unit label="Komisen perak" unit="RM / g" value={rates.rate_silver} onChange={(v) => setRates((r) => ({ ...r, rate_silver: v }))} changed={sen(rates.rate_silver) !== data.rate_silver} />
+                </div>
+              </div>
+              <SaveBar
+                count={ratesChanged ? 1 : 0}
+                busy={busy}
+                onCancel={() => setRates({ rate_gold: String(data.rate_gold / 100), rate_silver: String(data.rate_silver / 100) })}
+                onSave={saveRates}
+              />
             </div>
-            <div className="set-rates">
-              <div>
-                <small>Emas</small>
-                <Unit label="Komisen emas" unit="RM / g" value={rates.rate_gold} onChange={(v) => setRates((r) => ({ ...r, rate_gold: v }))} changed={sen(rates.rate_gold) !== data.rate_gold} />
-              </div>
-              <div>
-                <small>Perak</small>
-                <Unit label="Komisen perak" unit="RM / g" value={rates.rate_silver} onChange={(v) => setRates((r) => ({ ...r, rate_silver: v }))} changed={sen(rates.rate_silver) !== data.rate_silver} />
-              </div>
-            </div>
-            <SaveBar
-              count={ratesChanged ? 1 : 0}
-              busy={busy}
-              onCancel={() => setRates({ rate_gold: String(data.rate_gold / 100), rate_silver: String(data.rate_silver / 100) })}
-              onSave={saveRates}
-            />
-          </div>
+          )}
         </div>
       )}
     </section>

@@ -3,6 +3,7 @@ import { type Context, Hono } from "hono";
 import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLES, STATES } from "../shared/roles";
 import { type App, fail, hashPassword } from "./auth";
 import * as check from "./check";
+import { enabled } from "./features";
 import { companyFor } from "./scope";
 
 const users = new Hono<App>();
@@ -20,11 +21,12 @@ users.get("/", async (c) => {
     staff: ["u.id = ?", [user.id]],
   };
   const [sql, args] = where[user.role] ?? ["1 = 1", []];
+  const agents = (await enabled(c.env.DB, company, "agent")) ? "" : "AND u.role <> 'agent'";
   const { results } = await c.env.DB.prepare(
     `SELECT ${COLUMNS} FROM users u
      LEFT JOIN branches b ON b.id = u.branch_id
      LEFT JOIN users r ON r.id = u.recruited_by
-     WHERE u.company_id = ? AND ${sql} ORDER BY u.role, u.name`,
+     WHERE u.company_id = ? AND ${sql} ${agents} ORDER BY u.role, u.name`,
   )
     .bind(company, ...args)
     .all();
@@ -38,6 +40,7 @@ users.post("/", async (c) => {
   if (!CREATES[actor.role].includes(role)) fail(403, "Anda tidak boleh daftar peranan ini");
 
   const company = await companyFor(c, body.company_id);
+  if (role === "agent" && !(await enabled(c.env.DB, company, "agent"))) fail(403, "Ciri Agent tidak diaktifkan untuk syarikat ini");
   const name = check.name(body, "name", "Nama");
   const icNo = check.ic(body);
   const phone = check.phone(body);

@@ -7,6 +7,7 @@ import { addDays, count, grams, rm, today } from "../format";
 import { Icon } from "../icons";
 import TrendChart from "../TrendChart";
 import { Empty, PageHead, Skeleton } from "../ui";
+import { useFeature } from "../features";
 
 type Period = "today" | "7" | "30" | "month" | "custom";
 type Breakdown = "states" | "branches" | "staff";
@@ -70,6 +71,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
   const showStaff = ["owner", "hq", "partner", "manager"].includes(role) && staffs.length > 1;
   const selects = [showState, showBranch, showStaff].filter(Boolean).length;
   const isAgent = role === "agent";
+  const agentOn = useFeature("agent");
   const t = data?.totals;
 
   const average = t && t.count ? t.paid / t.count : 0;
@@ -77,7 +79,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
     ? [
         { label: "Resit", value: count(t.count) },
         isAgent ? { label: "Belian customer", value: rm(t.paid) } : { label: "Tebus pajak", value: rm(t.redeem) },
-        ["owner", "hq", "partner"].includes(role) ? { label: "Komisen", value: rm(t.commission) } : { label: "Purata resit", value: rm(average) },
+        agentOn && ["owner", "hq", "partner"].includes(role) ? { label: "Komisen", value: rm(t.commission) } : { label: "Purata resit", value: rm(average) },
       ]
     : [];
   const metals = t

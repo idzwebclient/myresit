@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLE_LABEL, type Role, STATES } from "../../shared/roles";
 import { api, type Branch, fileUrl, type Me, type Person } from "../api";
+import { useFeature } from "../features";
 import { Icon } from "../icons";
 import { Avatar, Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast } from "../ui";
 
@@ -29,7 +30,8 @@ export default function Users({ me, company }: { me: Me; company: number }) {
 
   const actor = me.user.role;
   const isAgent = actor === "agent";
-  const roles = CREATES[actor];
+  const agentOn = useFeature("agent");
+  const roles = CREATES[actor].filter((r) => agentOn || r !== "agent");
   const role = form.role as Role;
   const pickState = NEEDS_STATE.includes(role) && !["partner", "agent"].includes(actor);
   const pickBranch = NEEDS_BRANCH.includes(role) && actor !== "manager";
