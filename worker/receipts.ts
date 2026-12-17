@@ -4,7 +4,7 @@ import { type App, fail } from "./auth";
 import * as check from "./check";
 import { enabled, hasSql } from "./features";
 import { stored } from "./files";
-import { companyFor, receiptScope } from "./scope";
+import { companyFor, receiptScope, workState } from "./scope";
 
 const receipts = new Hono<App>();
 
@@ -15,7 +15,10 @@ const sen = (value: unknown) => Math.round(Number(value) * 100);
 
 receipts.get("/branches", async (c) => {
   const company = await companyFor(c, c.req.query("company"));
-  const { results } = await c.env.DB.prepare("SELECT id, name, code, state FROM branches WHERE company_id = ? AND active = 1 ORDER BY state, name").bind(company).all();
+  const [state, args] = workState(c.get("user"));
+  const { results } = await c.env.DB.prepare(`SELECT b.id, b.name, b.code, b.state FROM branches b WHERE b.company_id = ? AND b.active = 1 AND ${state} ORDER BY b.state, b.name`)
+    .bind(company, ...args)
+    .all();
   return c.json(results);
 });
 
@@ -66,8 +69,11 @@ receipts.post("/", async (c) => {
   const kind = check.oneOf(body.kind, ["beli", "pajak"] as const, "Jenis resit");
 
   const branchId = check.id(body, "branch_id");
-  const branch = branchId ? await c.env.DB.prepare("SELECT 1 FROM branches WHERE id = ? AND company_id = ? AND active = 1").bind(branchId, company).first() : null;
-  if (!branch) fail(400, "Pilih cawangan bertugas");
+  const [state, stateArgs] = workState(user);
+  const branch = branchId
+    ? await c.env.DB.prepare(`SELECT 1 FROM branches b WHERE b.id = ? AND b.company_id = ? AND b.active = 1 AND ${state}`).bind(branchId, company, ...stateArgs).first()
+    : null;
+  if (!branch) fail(400, "Pilih cawangan dalam negeri anda");
 
   const customerBody = (body.customer ?? {}) as Record<string, unknown>;
   const phone = check.phone(customerBody);
