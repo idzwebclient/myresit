@@ -24,6 +24,13 @@ export function workState(user: User): [string, unknown[]] {
   return ["1 = 1", []];
 }
 
+export function repeatScope(user: User, r = "r", b = "b"): [string, unknown[]] {
+  if (user.role === "partner") return [`${b}.state = ?`, [user.state]];
+  if (user.role === "manager" || user.role === "staff") return [`${r}.branch_id = ?`, [user.branch_id]];
+  if (user.role === "agent") return [`(${r}.agent_id = ? OR ${r}.recruiter_id = ?)`, [user.id, user.id]];
+  return ["1 = 1", []];
+}
+
 export function receiptScope(user: User): [string, unknown[]] {
   const [state, args] = workState(user);
   if (user.role === "partner") return [`(b.partner_id = ? OR r.staff_id = ?) AND ${state}`, [user.id, user.id, ...args]];

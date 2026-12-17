@@ -80,10 +80,12 @@ export type ReceiptRow = {
   agent: string | null;
   sent_customer_at: string | null;
   sent_agent_at: string | null;
+  visits: number;
 };
 
 export type ReceiptDetail = {
   id: number;
+  history?: Visit[];
   number: string;
   kind: "beli" | "pajak";
   gold_g: number;
@@ -178,3 +180,5 @@ export type Stats = {
   staff: StatRow[];
   options: { state: string; branch_id: number; branch_name: string; staff_id: number; staff_name: string }[];
 };
+
+export type Visit = { branch: string; state: string; count: number; last_visit: string };

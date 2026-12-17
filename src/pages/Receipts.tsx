@@ -1,7 +1,8 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useRef, useState } from "react";
-import { api, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
-import { count, grams, rm, rmSen } from "../format";
+import { api, type Visit, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
+import type { Role } from "../../shared/roles";
+import { count, dateOf, grams, rm, rmSen } from "../format";
 import { useFeature } from "../features";
 import { Icon } from "../icons";
 import ReceiptView, { waLink } from "../ReceiptView";
@@ -54,6 +55,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const [open, setOpen] = useState(start);
   const [form, setForm] = useState({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
   const [agent, setAgent] = useState<string | null>(null);
+  const [repeat, setRepeat] = useState<{ visits: number; last_visit: string | null } | null>(null);
   const [query, setQuery] = useState("");
   const [unsent, setUnsent] = useState(false);
   const [viewId, setViewId] = useState<number | null>(null);
@@ -86,6 +88,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const filled = useRef("");
   useEffect(() => {
     setAgent(null);
+    setRepeat(null);
     if (filled.current && filled.current !== phone) {
       filled.current = "";
       setForm((f) => ({ ...f, name: "", ic_no: "", address: "" }));
@@ -93,9 +96,10 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     if (!/^01\d{8,9}$/.test(phone) || !canMake) return;
     let live = true;
     const timer = setTimeout(async () => {
-      const found = await api<{ name: string; ic_no: string; address: string; agent_name: string | null } | null>(`/receipts/customer?company=${company}&phone=${phone}`);
+      const found = await api<{ name: string; ic_no: string; address: string; agent_name: string | null; visits: number; last_visit: string | null } | null>(`/receipts/customer?company=${company}&phone=${phone}`);
       if (!found || !live) return;
       setAgent(found.agent_name);
+      setRepeat({ visits: found.visits, last_visit: found.last_visit });
       filled.current = phone;
       setForm((f) => ({ ...f, name: found.name || f.name, ic_no: found.ic_no || f.ic_no, address: found.address || f.address }));
     }, 300);
@@ -199,7 +203,15 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                   </td>
                   <td>
                     <b className="clip">{r.customer}</b>
-                    <small className="sub mono">{r.phone}</small>
+                    <small className="sub nowrap">
+                      <span className="mono">{r.phone}</span>
+                      {r.visits > 1 && (
+                        <span className="repeat-mark" title={`Customer ulangan, ${r.visits} kali ${seenWhere(me.user.role)}`}>
+                          {" "}
+                          · {r.visits}×
+                        </span>
+                      )}
+                    </small>
                   </td>
                   <td className="hide-sm">
                     <span className="clip">{r.branch}</span>
@@ -222,6 +234,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
         <ReceiptSheet
           id={viewId}
           canSend={canSend}
+          role={me.user.role}
           onClose={() => setViewId(null)}
           onSent={(to) => setList((l) => l && l.map((r) => (r.id === viewId ? { ...r, [to === "customer" ? "sent_customer_at" : "sent_agent_at"]: "now" } : r)))}
         />
@@ -255,6 +268,18 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     />
                     {!!me.user.branch_id && form.branch_id !== String(me.user.branch_id) && form.branch_id && <p className="agent-tag">Anda sedang ganti di cawangan lain. Resit akan direkod di cawangan ini.</p>}
                     <Field label="No. telefon" value={form.phone} onChange={set("phone")} inputMode="tel" placeholder="0123456789" />
+                    {repeat && (
+                      <p className={repeat.visits ? "agent-tag repeat" : "agent-tag"}>
+                        <Icon name="receipt" size={16} />
+                        {repeat.visits ? (
+                          <span>
+                            Customer ulangan: pernah datang <b>{repeat.visits} kali</b> {seenWhere(me.user.role)}, terakhir {repeat.last_visit && dateOf(repeat.last_visit)}
+                          </span>
+                        ) : (
+                          <span>Kali pertama {seenWhere(me.user.role)}</span>
+                        )}
+                      </p>
+                    )}
                     {agent && (
                       <p className="agent-tag">
                         <Icon name="user" size={16} /> Customer agent <b>{agent}</b>
@@ -395,7 +420,47 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   );
 }
 
-function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: boolean; onClose: () => void; onSent: (to: "customer" | "agent") => void }) {
+const seenWhere = (role: Role) => (role === "partner" ? "di negeri anda" : role === "manager" || role === "staff" ? "di cawangan anda" : "di semua cawangan");
+
+function CustomerHistory({ history, role }: { history?: Visit[]; role: Role }) {
+  if (!history?.length) return null;
+  const total = history.reduce((n, h) => n + h.count, 0);
+  const wide = role === "owner" || role === "hq";
+  const states = new Set(history.map((h) => h.state)).size;
+  return (
+    <details className="play history no-print" open={total > 1}>
+      <summary>
+        <Icon name="user" size={18} />
+        {total > 1 ? `Customer ulangan · ${total} resit ${seenWhere(role)}` : `Kali pertama ${seenWhere(role)}`}
+      </summary>
+      {total > 1 && (
+        <div className="history-body">
+          {wide && (
+            <p className="muted">
+              Datang di {history.length} cawangan{states > 1 ? `, ${states} negeri` : ""}.
+            </p>
+          )}
+          <ul>
+            {history.map((h) => (
+              <li key={`${h.branch}-${h.state}`}>
+                <span>
+                  <b>{h.branch}</b>
+                  <small>{h.state}</small>
+                </span>
+                <span className="r">
+                  <b>{h.count}×</b>
+                  <small>terakhir {dateOf(h.last_visit)}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </details>
+  );
+}
+
+function ReceiptSheet({ id, canSend, role, onClose, onSent }: { id: number; canSend: boolean; role: Role; onClose: () => void; onSent: (to: "customer" | "agent") => void }) {
   const agentOn = useFeature("agent");
   const [r, setR] = useState<ReceiptDetail | null>(null);
 
@@ -452,6 +517,7 @@ function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: b
               <img src={fileUrl(r.transfer_key)} alt="Bukti bank transfer" />
             </details>
           )}
+          <CustomerHistory history={r.history} role={role} />
           <ReceiptView r={r} media={(kind) => fileUrl(kind === "logo" ? r.logo_key : r[`${kind}_key`])} />
         </>
       )}

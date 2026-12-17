@@ -4,7 +4,7 @@ import { type App, fail } from "./auth";
 import * as check from "./check";
 import { enabled, hasSql } from "./features";
 import { stored } from "./files";
-import { companyFor, receiptScope, workState } from "./scope";
+import { companyFor, receiptScope, repeatScope, workState } from "./scope";
 
 const receipts = new Hono<App>();
 
@@ -26,13 +26,16 @@ receipts.get("/customer", async (c) => {
   if (!MAKERS.includes(c.get("user").role)) fail(403, "Tiada kebenaran");
   const company = await companyFor(c, c.req.query("company"));
   const phone = check.phone({ phone: c.req.query("phone") });
+  const [seen, seenArgs] = repeatScope(c.get("user"));
   const customer = await c.env.DB.prepare(
-    `SELECT cu.name, cu.ic_no, cu.address, a.name AS agent_name
+    `SELECT cu.name, cu.ic_no, cu.address, a.name AS agent_name,
+       (SELECT COUNT(*) FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.customer_id = cu.id AND ${seen}) AS visits,
+       (SELECT date(MAX(r.created_at), '+8 hours') FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.customer_id = cu.id AND ${seen}) AS last_visit
      FROM customers cu JOIN companies co ON co.id = cu.company_id
      LEFT JOIN users a ON a.id = cu.agent_id AND a.active = 1 AND ${hasSql("agent")}
      WHERE cu.company_id = ? AND cu.phone = ?`,
   )
-    .bind(company, phone)
+    .bind(...seenArgs, ...seenArgs, company, phone)
     .first();
   return c.json(customer);
 });
@@ -41,13 +44,15 @@ receipts.get("/", async (c) => {
   const user = c.get("user");
   const company = await companyFor(c, c.req.query("company"));
   const [scope, args] = receiptScope(user);
+  const [seen, seenArgs] = repeatScope(user, "r2", "b2");
   const term = (c.req.query("q") ?? "").trim().slice(0, 60);
   const like = `%${term.replace(/[%_]/g, "")}%`;
   const search = term ? "AND (r.number LIKE ? OR r.customer_name LIKE ? OR cu.phone LIKE ?)" : "";
   const { results } = await c.env.DB.prepare(
     `SELECT r.id, r.number, r.kind, r.paid_sen, r.gold_g, r.silver_g, datetime(r.created_at, '+8 hours') AS created_at,
        r.sent_customer_at, r.sent_agent_at,
-       r.customer_name AS customer, cu.phone, b.name AS branch, s.name AS staff, a.name AS agent
+       r.customer_name AS customer, cu.phone, b.name AS branch, s.name AS staff, a.name AS agent,
+       (SELECT COUNT(*) FROM receipts r2 JOIN branches b2 ON b2.id = r2.branch_id WHERE r2.customer_id = r.customer_id AND ${seen}) AS visits
      FROM receipts r
      JOIN branches b ON b.id = r.branch_id
      JOIN customers cu ON cu.id = r.customer_id
@@ -56,7 +61,7 @@ receipts.get("/", async (c) => {
      WHERE r.company_id = ? AND ${scope} ${search}
      ORDER BY r.created_at DESC LIMIT 200`,
   )
-    .bind(company, ...args, ...(term ? [like, like, like] : []))
+    .bind(...seenArgs, company, ...args, ...(term ? [like, like, like] : []))
     .all();
   return c.json(results);
 });
@@ -196,7 +201,17 @@ receipts.get("/:id", async (c) => {
   const user = c.get("user");
   const [scope, args] = receiptScope(user);
   const company = user.role === "owner" ? "1 = 1" : "r.company_id = ?";
-  return c.json(await receiptDetail(c.env.DB, `r.id = ? AND ${company} AND ${scope}`, Number(c.req.param("id")), ...(user.role === "owner" ? [] : [user.company_id]), ...args));
+  const receipt = await receiptDetail(c.env.DB, `r.id = ? AND ${company} AND ${scope}`, Number(c.req.param("id")), ...(user.role === "owner" ? [] : [user.company_id]), ...args);
+  const [seen, seenArgs] = repeatScope(user);
+  const { results: history } = await c.env.DB.prepare(
+    `SELECT b.name AS branch, b.state, COUNT(*) AS count, date(MAX(r.created_at), '+8 hours') AS last_visit
+     FROM receipts r JOIN branches b ON b.id = r.branch_id
+     WHERE r.customer_id = (SELECT customer_id FROM receipts WHERE id = ?) AND ${seen}
+     GROUP BY b.id ORDER BY last_visit DESC`,
+  )
+    .bind(receipt.id, ...seenArgs)
+    .all();
+  return c.json({ ...receipt, history });
 });
 
 receipts.post("/:id/sent", async (c) => {
