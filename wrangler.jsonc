@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "myrisit",
+  "name": "myresit",
   "main": "worker/index.ts",
   "compatibility_date": "2026-12-01",
   "build": { "command": "vite build", "watch_dir": ["src", "shared", "worker", "index.html"] },
@@ -14,8 +14,8 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "myrisit",
-      "database_id": "58c2bc51-d91b-4f8e-9fb1-9cd9708c810d",
+      "database_name": "myresit",
+      "database_id": "9f3fd89b-ea5c-42b3-937f-4d4e60bb2c8d",
       "preview_database_id": "local",
       "migrations_dir": "migrations"
     }
@@ -23,7 +23,7 @@
   "r2_buckets": [
     {
       "binding": "FILES",
-      "bucket_name": "myrisit-files"
+      "bucket_name": "myresit-files"
     }
   ],
   "services": [

@@ -1,5 +1,5 @@
 {
-  "name": "myrisit",
+  "name": "myresit",
   "private": true,
   "type": "module",
   "license": "UNLICENSED",
@@ -7,8 +7,8 @@
     "dev": "wrangler dev --port 5173",
     "build": "tsc -b && vite build",
     "prepare": "wrangler types worker/env.d.ts",
-    "db:local": "wrangler d1 migrations apply myrisit --local",
-    "db:remote": "wrangler d1 migrations apply myrisit --remote",
+    "db:local": "wrangler d1 migrations apply myresit --local",
+    "db:remote": "wrangler d1 migrations apply myresit --remote",
     "deploy": "npm run build && wrangler deploy"
   },
   "dependencies": {

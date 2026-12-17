@@ -28,8 +28,8 @@ Buka http://localhost:5173 dan daftar Owner pertama menggunakan `SETUP_KEY` dala
 ## Deploy ke Cloudflare
 
 ```bash
-npx wrangler d1 create myrisit
-npx wrangler r2 bucket create myrisit-files
+npx wrangler d1 create myresit
+npx wrangler r2 bucket create myresit-files
 npx wrangler secret put SETUP_KEY
 npm run db:remote
 npm run deploy
