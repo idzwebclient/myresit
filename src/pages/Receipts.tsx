@@ -44,6 +44,7 @@ const EMPTY = {
   ic_key: "",
   video_key: "",
   still_key: "",
+  transfer_key: "",
 };
 
 const toSen = (value: string) => Math.round((Number(value) || 0) * 100);
@@ -98,14 +99,14 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     cash >= 0 &&
     transfer >= 0 &&
     (transfer === 0 || (!!form.bank_name.trim() && !!form.bank_account.trim() && !!form.bank_holder.trim()));
-  const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key && !!form.still_key;
+  const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key && !!form.still_key && (transfer === 0 || !!form.transfer_key);
 
   const script = `Saya, ${form.name || "(nama)"}, No. IC ${form.ic_no || "(IC)"}, mengaku barang ini milik saya yang sah dan bukan barang curi. Saya bersetuju menjual barang ini dengan harga ${rm(value)}${redeem ? `, termasuk tebus surat pajak ${rm(redeem)}` : ""}.`;
 
   async function save() {
-    const { phone: _, name, ic_no, address, items, ...rest } = form;
+    const { phone: _, name, ic_no, address, items, transfer_key, ...rest } = form;
     const made = await api<{ id: number }>("/receipts", {
-      body: { ...rest, customer: { phone, name, ic_no, address }, items, cash: cash / 100 },
+      body: { ...rest, customer: { phone, name, ic_no, address }, items, cash: cash / 100, transfer_key: transfer > 0 ? transfer_key : "" },
     });
     toast("Resit berjaya disimpan. Hantar ke WhatsApp sekarang.");
     setOpen(false);
@@ -343,6 +344,15 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                       company={company}
                       script={script}
                     />
+                    {transfer > 0 && (
+                      <PhotoField
+                        label={`Bukti bank transfer ${rm(transfer)} (simpanan sahaja, tidak dalam resit)`}
+                        value={form.transfer_key}
+                        onChange={set("transfer_key")}
+                        company={company}
+                        shot="slip"
+                      />
+                    )}
                     <Field label="Catatan / lokasi (pilihan)" value={form.note} onChange={set("note")} />
                   </>
                 ),
@@ -401,6 +411,14 @@ function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: b
                 <Icon name="video" size={18} /> Main video akuan
               </summary>
               <video src={fileUrl(r.video_key)} controls playsInline preload="none" />
+            </details>
+          )}
+          {canSend && r.transfer_key && (
+            <details className="play no-print">
+              <summary>
+                <Icon name="receipt" size={18} /> Bukti bank transfer {rm(r.transfer_sen)}
+              </summary>
+              <img src={fileUrl(r.transfer_key)} alt="Bukti bank transfer" />
             </details>
           )}
           <ReceiptView r={r} media={(kind) => fileUrl(kind === "logo" ? r.logo_key : r[`${kind}_key`])} />

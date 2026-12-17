@@ -96,7 +96,8 @@ receipts.post("/", async (c) => {
     : ["", "", ""];
 
   const keys = ["item_key", "ic_key", "video_key", "still_key"].map((k, i) => check.text(body, k, ["Gambar barang", "Gambar IC", "Video akuan", "Gambar video akuan"][i], 120));
-  if (keys.some((k) => !k.startsWith(`c${company}/`))) fail(400, "Fail bukti tidak sah");
+  const transferKey = transfer > 0 ? check.text(body, "transfer_key", "Bukti bank transfer", 120) : null;
+  if ([...keys, transferKey ?? `c${company}/`].some((k) => !k.startsWith(`c${company}/`))) fail(400, "Fail bukti tidak sah");
 
   const db = c.env.DB;
   const existing = await db.prepare("SELECT id, agent_id FROM customers WHERE company_id = ? AND phone = ?").bind(company, phone).first<{ id: number; agent_id: number | null }>();
@@ -121,14 +122,14 @@ receipts.post("/", async (c) => {
       .prepare(
         `INSERT INTO receipts (company_id, branch_id, staff_id, customer_id, agent_id, recruiter_id, kind, gold_g, suasa_g, silver_g,
            value_sen, redeem_sen, loan_sen, paid_sen, cash_sen, transfer_sen, bank_name, bank_account, bank_holder,
-           institution, commission_sen, override_sen, item_key, ic_key, video_key, still_key, note, token, number)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+           institution, commission_sen, override_sen, item_key, ic_key, video_key, still_key, transfer_key, note, token, number)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
            (SELECT co.code || b.code || '-' || printf('%06d', b.receipt_seq) FROM branches b JOIN companies co ON co.id = b.company_id WHERE b.id = ?))`,
       )
       .bind(
         company, branchId, user.id, customerId, agent?.id ?? null, agent?.recruited_by ?? null, kind, gold, suasa, silver,
         value, redeem, loan, paid, cash, transfer, ...bank, kind === "pajak" ? check.text(body, "institution", "Institusi") : "", commission, override,
-        ...keys, check.optional(body, "note"), token, branchId,
+        ...keys, transferKey, check.optional(body, "note"), token, branchId,
       ),
     ...items.map((i) =>
       db
@@ -145,7 +146,7 @@ export async function receiptDetail(db: D1Database, where: string, ...args: unkn
     .prepare(
       `SELECT r.id, r.number, r.kind, r.gold_g, r.suasa_g, r.silver_g, r.value_sen, r.redeem_sen, r.loan_sen, r.paid_sen,
          r.cash_sen, r.transfer_sen, r.bank_name, r.bank_account, r.bank_holder, r.institution, r.commission_sen,
-         r.item_key, r.ic_key, r.video_key, r.still_key, r.note, r.token, r.sent_customer_at, r.sent_agent_at,
+         r.item_key, r.ic_key, r.video_key, r.still_key, r.transfer_key, r.note, r.token, r.sent_customer_at, r.sent_agent_at,
          datetime(r.created_at, '+8 hours') AS created_at,
          co.name AS company, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state,

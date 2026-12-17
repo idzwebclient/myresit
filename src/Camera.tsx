@@ -2,12 +2,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 
-export type Shot = "face" | "ic" | "item";
+export type Shot = "face" | "ic" | "item" | "slip";
 
 const GUIDE: Record<Shot, { facing: "user" | "environment"; hint: string; title: string }> = {
   face: { facing: "user", hint: "Letakkan muka di dalam bujur", title: "Gambar muka" },
   ic: { facing: "environment", hint: "Letakkan IC tepat di dalam kotak", title: "Gambar IC" },
   item: { facing: "environment", hint: "Letakkan barang di tengah kotak", title: "Gambar barang" },
+  slip: { facing: "environment", hint: "Letakkan slip atau skrin transfer di dalam kotak", title: "Bukti bank transfer" },
 };
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -22,6 +23,11 @@ export function guideBox(shot: Shot, width: number, height: number): Box {
     const w = Math.min(width * 0.64, 300);
     const h = w * 1.3;
     return { x: (width - w) / 2, y: (height - h) / 2 - 20, w, h };
+  }
+  if (shot === "slip") {
+    const h = Math.min(height * 0.72, 640);
+    const w = Math.min(width * 0.8, h / 1.5);
+    return { x: (width - w) / 2, y: (height - h) / 2, w, h };
   }
   const s = Math.min(width * 0.82, height * 0.6, 520);
   return { x: (width - s) / 2, y: (height - s) / 2, w: s, h: s };

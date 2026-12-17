@@ -11,6 +11,7 @@ const KEYS = { item: "item_key", ic: "ic_key", still: "still_key", logo: "logo_k
 pub.get("/r/:token", async (c) => {
   const receipt: Record<string, unknown> = await receiptDetail(c.env.DB, "r.token = ?", c.req.param("token"));
   delete receipt.commission_sen;
+  delete receipt.transfer_key;
   return c.json(receipt);
 });
 
