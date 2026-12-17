@@ -19,6 +19,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
 
   const actor = me.user.role;
+  const isAgent = actor === "agent";
   const roles = CREATES[actor];
   const role = form.role as Role;
   const pickState = NEEDS_STATE.includes(role) && !["partner", "agent"].includes(actor);
@@ -51,16 +52,25 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   return (
     <section>
       <PageHead
-        title="Pengguna"
-        subtitle={list ? `${people.length} orang dalam akses anda` : "Memuatkan…"}
+        title={isAgent ? "Agent saya" : "Pengguna"}
+        subtitle={list ? (isAgent ? `${people.length} agent yang anda rekrut` : `${people.length} orang dalam akses anda`) : "Memuatkan…"}
         action={
           roles.length > 0 && (
             <button className="btn primary" onClick={() => setOpen(true)}>
-              <Icon name="plus" size={18} /> Daftar
+              <Icon name="plus" size={18} /> {isAgent ? "Daftar agent" : "Daftar"}
             </button>
           )
         }
       />
+
+      {isAgent && (
+        <div className="callout">
+          <Icon name="users" size={18} />
+          <p>
+            Agent yang anda daftar di sini jadi <b>agent bawahan</b> anda. Anda dapat komisen setiap gram bagi customer mereka. Agent bawahan mereka pula bukan bawah anda (satu lapis sahaja).
+          </p>
+        </div>
+      )}
 
       <div className="toolbar">
         <Search value={query} onChange={setQuery} placeholder="Cari nama, telefon atau IC" />

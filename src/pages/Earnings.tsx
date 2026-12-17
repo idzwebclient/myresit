@@ -68,15 +68,15 @@ export default function Earnings({ me }: { me: Me }) {
             </div>
             <dl className="hero-side">
               <div>
-                <dt>Jumlah pendapatan</dt>
+                <dt>Pendapatan</dt>
                 <dd>{rm(data.income)}</dd>
               </div>
               <div>
-                <dt>Dalam proses</dt>
+                <dt>Diproses</dt>
                 <dd>{rm(data.pending)}</dd>
               </div>
               <div>
-                <dt>Sudah dibayar</dt>
+                <dt>Dibayar</dt>
                 <dd>{rm(data.paid)}</dd>
               </div>
             </dl>
@@ -86,7 +86,7 @@ export default function Earnings({ me }: { me: Me }) {
             {[
               { label: "Emas", value: data.gold },
               { label: "Perak", value: data.silver },
-              { label: "Jumlah berat", value: data.gold + data.silver },
+              { label: "Jumlah", value: data.gold + data.silver },
             ].map((m) => (
               <div key={m.label} className="metal">
                 <span className="kpi-label">
@@ -113,7 +113,7 @@ export default function Earnings({ me }: { me: Me }) {
           {data.downline.length > 0 && (
             <div className="card flush">
               <div className="card-head">
-                <b>Agent di bawah anda</b>
+                <h2>Agent di bawah anda</h2>
               </div>
               <table className="table num">
                 <thead>
@@ -143,7 +143,7 @@ export default function Earnings({ me }: { me: Me }) {
 
           <div className="card flush">
             <div className="card-head">
-              <b>Sejarah withdraw</b>
+              <h2>Sejarah withdraw</h2>
             </div>
             {!data.history.length ? (
               <Empty icon="wallet" title="Belum ada withdraw" text="Tekan Withdraw untuk mohon bayaran daripada HQ." />

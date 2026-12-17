@@ -67,7 +67,7 @@ export default function Payouts({ company }: { company: number }) {
         </div>
       ) : (
         <div className="card flush">
-          <table className="table num">
+          <table className="table num payout-table">
             <thead>
               <tr>
                 <th>Agent</th>

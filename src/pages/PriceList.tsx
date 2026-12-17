@@ -88,31 +88,31 @@ export default function PriceList() {
           <Empty icon="gem" title="Belum ada harga" text="HQ belum tetapkan harga untuk mutu emas dan perak." />
         </div>
       ) : (
-        GROUPS.map(({ metal, label }) => {
-          const list = data.list.filter((p) => p.metal === metal);
-          if (!list.length) return null;
-          return (
-            <div key={metal} className="price-group">
-              <h2>
-                {label} <span>{list.length} mutu</span>
-              </h2>
-              <div className="price-grid">
-                {list.map((p) => (
-                  <div key={p.id} className={`price-tile ${metal}`}>
-                    <span className="price-name">
-                      <Icon name="gem" size={14} />
-                      {label} {p.name}
-                    </span>
-                    <b>{rmSen(p.gram)}</b>
-                    <span className={`price-unit ${trend[p.id] ?? ""}`}>
-                      {trend[p.id] === "up" ? "▲ naik" : trend[p.id] === "down" ? "▼ turun" : "segram"}
-                    </span>
-                  </div>
-                ))}
+        <div className="price-lists">
+          {GROUPS.map(({ metal, label }) => {
+            const list = data.list.filter((p) => p.metal === metal);
+            if (!list.length) return null;
+            return (
+              <div key={metal} className={`card flush price-list ${metal}`}>
+                <div className="card-head">
+                  <h2>
+                    <Icon name="gem" size={16} /> {label}
+                  </h2>
+                  <span className="muted">Harga segram</span>
+                </div>
+                <ul>
+                  {list.map((p) => (
+                    <li key={p.id}>
+                      <span className="purity">{p.name}</span>
+                      <span className={`move ${trend[p.id] ?? ""}`}>{trend[p.id] === "up" ? "▲" : trend[p.id] === "down" ? "▼" : ""}</span>
+                      <b>{rmSen(p.gram)}</b>
+                    </li>
+                  ))}
+                </ul>
               </div>
-            </div>
-          );
-        })
+            );
+          })}
+        </div>
       )}
     </section>
   );

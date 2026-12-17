@@ -84,7 +84,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
     ? [
         { label: "Emas", value: t.gold },
         { label: "Perak", value: t.silver },
-        { label: "Jumlah berat", value: t.gold + t.silver },
+        { label: "Jumlah", value: t.gold + t.silver },
       ]
     : [];
 
@@ -102,7 +102,11 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
         title={`${greet()}, ${me.user.name.split(" ")[0]}`}
         subtitle={`${ROLE_LABEL[role]}${me.branch ? ` · ${me.branch.name}` : me.user.state ? ` · ${me.user.state}` : ""}`}
         action={
-          CREATES[role].length > 0 && (
+          role === "agent" ? (
+            <button className="btn ghost hide-sm" onClick={() => go("customers")}>
+              <Icon name="plus" size={18} /> Daftar customer
+            </button>
+          ) : CREATES[role].length > 0 && (
             <button className="btn ghost hide-sm" onClick={() => go("users")}>
               <Icon name="plus" size={18} /> Daftar pengguna
             </button>
@@ -216,7 +220,7 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
 
           {visibleTabs.length > 0 && data.totals.count > 0 && (
             <div className="card flush">
-              <div className="card-head pad">
+              <div className="card-head">
                 <h2>Pecahan</h2>
                 <div className="seg small" role="tablist" aria-label="Pecahan">
                   {visibleTabs.map((x) => (
