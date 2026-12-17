@@ -50,4 +50,19 @@ branches.post("/", async (c) => {
   return c.json(row);
 });
 
+branches.patch("/:id", async (c) => {
+  const user = c.get("user");
+  if (!["owner", "hq"].includes(user.role)) fail(403, "Hanya HQ boleh ubah cawangan");
+  const body = await check.body(c);
+  const company = await companyFor(c, body.company_id);
+  const branch = await c.env.DB.prepare("SELECT id, partner_id FROM branches WHERE id = ? AND company_id = ?")
+    .bind(Number(c.req.param("id")), company)
+    .first<{ id: number; partner_id: number | null }>();
+  if (!branch) fail(404, "Cawangan tidak dijumpai");
+  await c.env.DB.prepare("UPDATE branches SET name = ?, address = ?, phone = ?, active = ? WHERE id = ?")
+    .bind(check.text(body, "name", "Nama cawangan"), check.optional(body, "address"), check.optional(body, "phone", 30), body.active === false ? 0 : 1, branch.id)
+    .run();
+  return c.json({ ok: true });
+});
+
 export default branches;

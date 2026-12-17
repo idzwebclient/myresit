@@ -6,8 +6,11 @@ import { Drawer, Empty, Field, PageHead, PhotoField, Steps, useToast } from "../
 
 const EMPTY = { name: "", code: "", ssm: "", address: "", phone: "", logo_key: "" };
 
-export default function Companies({ list, reload }: { list: Company[]; reload: () => void }) {
+export default function Companies({ list, reload, owner }: { list: Company[]; reload: () => void; owner: boolean }) {
   const [open, setOpen] = useState(false);
+  const [edit, setEdit] = useState<Company | null>(null);
+  const [draft, setDraft] = useState({ name: "", ssm: "", address: "", phone: "", logo_key: "", active: true });
+  const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const toast = useToast();
   const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
@@ -20,15 +23,40 @@ export default function Companies({ list, reload }: { list: Company[]; reload: (
     reload();
   }
 
+  function openEdit(co: Company) {
+    setEdit(co);
+    setDraft({ name: co.name, ssm: co.ssm ?? "", address: co.address ?? "", phone: co.phone ?? "", logo_key: co.logo_key ?? "", active: !!co.active });
+  }
+
+  async function saveEdit() {
+    setBusy(true);
+    try {
+      await api(`/companies/${edit!.id}`, { method: "PATCH", body: draft });
+      toast(`${draft.name} disimpan`);
+      setEdit(null);
+      reload();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const changed =
+    !!edit &&
+    (draft.name !== edit.name || draft.ssm !== (edit.ssm ?? "") || draft.address !== (edit.address ?? "") || draft.phone !== (edit.phone ?? "") || draft.logo_key !== (edit.logo_key ?? "") || draft.active !== !!edit.active);
+
   return (
     <section>
       <PageHead
         title="Syarikat"
-        subtitle={`${list.length} syarikat menggunakan myrisit`}
+        subtitle={owner ? `${list.length} syarikat menggunakan myrisit` : "Maklumat ini dipaparkan pada letterhead resit"}
         action={
-          <button className="btn primary" onClick={() => setOpen(true)}>
-            <Icon name="plus" size={18} /> Syarikat
-          </button>
+          owner && (
+            <button className="btn primary" onClick={() => setOpen(true)}>
+              <Icon name="plus" size={18} /> Syarikat
+            </button>
+          )
         }
       />
 
@@ -49,10 +77,41 @@ export default function Companies({ list, reload }: { list: Company[]; reload: (
                   <span className="pill">SSM {co.ssm || "—"}</span>
                   <span className={co.active ? "pill ok" : "pill"}>{co.active ? "Aktif" : "Digantung"}</span>
                 </div>
+                <button type="button" className="btn ghost sm" onClick={() => openEdit(co)}>
+                  Ubah
+                </button>
               </div>
             </article>
           ))}
         </div>
+      )}
+
+      {edit && (
+        <Drawer title="Ubah syarikat" subtitle={`Kod resit ${edit.code} (tidak boleh diubah)`} onClose={() => setEdit(null)}>
+          <div className="steps">
+            <div className="steps-body">
+              <Field label="Nama syarikat" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
+              <Field label="No. SSM" value={draft.ssm} onChange={(v) => setDraft({ ...draft, ssm: v })} />
+              <Field label="Alamat" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
+              <Field label="No. telefon" value={draft.phone} onChange={(v) => setDraft({ ...draft, phone: v })} inputMode="tel" />
+              <PhotoField label="Logo syarikat" value={draft.logo_key} onChange={(v) => setDraft({ ...draft, logo_key: v })} shot="logo" />
+              {owner && (
+                <label className="check">
+                  <input type="checkbox" checked={!draft.active} onChange={(e) => setDraft({ ...draft, active: !e.target.checked })} />
+                  Gantung syarikat (semua pengguna tidak boleh guna sistem)
+                </label>
+              )}
+            </div>
+            <div className="drawer-foot">
+              <button type="button" className="btn ghost" onClick={() => setEdit(null)}>
+                Batal
+              </button>
+              <button type="button" className="btn primary" disabled={!changed || !draft.name.trim() || busy} onClick={saveEdit}>
+                {busy ? "Menyimpan…" : "Simpan"}
+              </button>
+            </div>
+          </div>
+        </Drawer>
       )}
 
       {open && (

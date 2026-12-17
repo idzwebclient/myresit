@@ -27,8 +27,8 @@ const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (m
   { page: "prices", label: "Harga", icon: "gem", show: (me) => me.user.role === "agent" },
   { page: "earnings", label: "Pendapatan", icon: "wallet", show: (me) => me.user.role === "agent" },
   { page: "payouts", label: "Withdraw", icon: "wallet", show: (me) => me.user.role === "hq" },
-  { page: "companies", label: "Syarikat", icon: "building", show: (me) => me.user.role === "owner" },
-  { page: "branches", label: "Cawangan", icon: "store", show: (me) => me.user.role !== "agent" },
+  { page: "companies", label: "Syarikat", icon: "building", show: (me) => ["owner", "hq"].includes(me.user.role) },
+  { page: "branches", label: "Cawangan", icon: "store", show: (me) => !["agent", "staff"].includes(me.user.role) },
   { page: "users", label: "Pengguna", icon: "users", show: (me) => !["staff", "agent"].includes(me.user.role) },
   { page: "users", label: "Agent saya", short: "Agent", icon: "users", show: (me) => me.user.role === "agent" },
   { page: "settings", label: "Tetapan", icon: "settings", show: (me) => me.user.role === "hq" },
@@ -168,7 +168,7 @@ function Shell() {
             </select>
           </label>
         )}
-        {current === "companies" && <Companies list={companies} reload={boot} />}
+        {current === "companies" && <Companies list={companies} reload={boot} owner={me.user.role === "owner"} />}
         {current === "customers" && <Customers />}
         {current === "prices" && <PriceList />}
         {current === "earnings" && <Earnings me={me} />}

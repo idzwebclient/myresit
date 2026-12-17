@@ -1,5 +1,5 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { Hono } from "hono";
+import { type Context, Hono } from "hono";
 import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLES, STATES } from "../shared/roles";
 import { type App, fail, hashPassword } from "./auth";
 import * as check from "./check";
@@ -88,29 +88,53 @@ users.post("/", async (c) => {
   return c.json(row);
 });
 
-const RESETS: Record<string, string[]> = {
+const MANAGES: Record<string, string[]> = {
   owner: ["hq"],
   hq: ["partner", "manager", "staff", "agent"],
   partner: ["manager", "staff", "agent"],
 };
 
-users.patch("/:id/password", async (c) => {
+type Target = { id: number; role: string; company_id: number | null; state: string | null; branch_id: number | null; partner_id: number | null };
+
+async function managed(c: Context<App>) {
   const actor = c.get("user");
-  const allowed = RESETS[actor.role];
-  if (!allowed) fail(403, "Anda tidak boleh tukar kata laluan orang lain");
-  const body = await check.body(c);
-  const next = check.password(body);
+  const allowed = MANAGES[actor.role];
+  if (!allowed) fail(403, "Anda tidak boleh urus pengguna lain");
   const target = await c.env.DB.prepare(
-    `SELECT u.id, u.role, u.company_id, u.state, b.partner_id FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = ?`,
+    "SELECT u.id, u.role, u.company_id, u.state, u.branch_id, b.partner_id FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = ?",
   )
     .bind(Number(c.req.param("id")))
-    .first<{ id: number; role: string; company_id: number | null; state: string | null; partner_id: number | null }>();
-  if (!target || !allowed.includes(target.role)) fail(403, "Anda tidak boleh tukar kata laluan pengguna ini");
-  if (actor.role !== "owner" && target.company_id !== actor.company_id) fail(403, "Anda tidak boleh tukar kata laluan pengguna ini");
-  if (actor.role === "partner") {
-    const mine = target.role === "agent" ? target.state === actor.state : target.partner_id === actor.id;
-    if (!mine) fail(403, "Pengguna ini bukan di bawah anda");
+    .first<Target>();
+  if (!target || !allowed.includes(target.role)) fail(403, "Anda tidak boleh urus pengguna ini");
+  if (actor.role !== "owner" && target.company_id !== actor.company_id) fail(403, "Anda tidak boleh urus pengguna ini");
+  if (actor.role === "partner" && (target.role === "agent" ? target.state !== actor.state : target.partner_id !== actor.id)) {
+    fail(403, "Pengguna ini bukan di bawah anda");
   }
+  return target;
+}
+
+users.patch("/:id", async (c) => {
+  const target = await managed(c);
+  const body = await check.body(c);
+  const name = check.text(body, "name", "Nama");
+  const phone = check.phone(body);
+  const active = body.active === false ? 0 : 1;
+  if (await c.env.DB.prepare("SELECT 1 FROM users WHERE phone = ? AND id != ?").bind(phone, target.id).first()) fail(409, "No. telefon sudah didaftarkan");
+  if (active && target.role === "manager") {
+    const taken = await c.env.DB.prepare("SELECT 1 FROM users WHERE branch_id = ? AND role = 'manager' AND active = 1 AND id != ?").bind(target.branch_id, target.id).first();
+    if (taken) fail(409, "Cawangan ini sudah ada manager aktif");
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET name = ?, phone = ?, active = ? WHERE id = ?").bind(name, phone, active, target.id),
+    ...(active ? [] : [c.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id)]),
+  ]);
+  return c.json({ ok: true });
+});
+
+users.patch("/:id/password", async (c) => {
+  const target = await managed(c);
+  const body = await check.body(c);
+  const next = check.password(body);
   await c.env.DB.batch([
     c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(next), target.id),
     c.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id),

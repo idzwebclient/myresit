@@ -5,7 +5,7 @@ import { api, type Branch, fileUrl, type Me, type Person } from "../api";
 import { Icon } from "../icons";
 import { Avatar, Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast } from "../ui";
 
-const RESETS: Partial<Record<Role, Role[]>> = {
+const MANAGES: Partial<Record<Role, Role[]>> = {
   owner: ["hq"],
   hq: ["partner", "manager", "staff", "agent"],
   partner: ["manager", "staff", "agent"],
@@ -21,7 +21,8 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   const [form, setForm] = useState(EMPTY);
   const [query, setQuery] = useState("");
   const [reset, setReset] = useState("");
-  const [resetBusy, setResetBusy] = useState(false);
+  const [info, setInfo] = useState({ name: "", phone: "" });
+  const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Role | "">("");
   const toast = useToast();
   const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
@@ -39,19 +40,42 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   const q = query.trim().toLowerCase();
   const shown = people.filter((p) => (!filter || p.role === filter) && (!q || `${p.name} ${p.phone} ${p.ic_no}`.toLowerCase().includes(q)));
 
-  async function resetPassword() {
-    if (!view) return;
-    setResetBusy(true);
+  const canManage = !!view && !!MANAGES[actor]?.includes(view.role);
+  const infoChanged = !!view && (info.name.trim() !== view.name || info.phone.trim() !== view.phone);
+
+  function openView(p: Person) {
+    setView(p);
+    setInfo({ name: p.name, phone: p.phone });
+    setReset("");
+  }
+
+  async function act(task: () => Promise<unknown>, message: string, after?: () => void) {
+    setBusy(true);
     try {
-      await api(`/users/${view.id}/password`, { method: "PATCH", body: { password: reset } });
-      toast(`Kata laluan ${view.name} ditukar. Beritahu kata laluan baru kepadanya.`);
-      setReset("");
+      await task();
+      toast(message);
+      after?.();
+      const next = await api<Person[]>(`/users?company=${company}`);
+      setList(next);
+      setView((v) => (v ? (next.find((p) => p.id === v.id) ?? null) : v));
     } catch (e) {
       toast((e as Error).message);
     } finally {
-      setResetBusy(false);
+      setBusy(false);
     }
   }
+
+  const saveInfo = () => act(() => api(`/users/${view!.id}`, { method: "PATCH", body: { ...info, active: !!view!.active } }), "Maklumat disimpan");
+
+  const toggleActive = () => {
+    const next = !view!.active;
+    const ask = next ? `Aktifkan semula ${view!.name}?` : `Nyahaktifkan ${view!.name}? Dia tidak boleh log masuk lagi sehingga diaktifkan semula.`;
+    if (!confirm(ask)) return;
+    act(() => api(`/users/${view!.id}`, { method: "PATCH", body: { name: view!.name, phone: view!.phone, active: next } }), next ? `${view!.name} diaktifkan` : `${view!.name} dinyahaktifkan`);
+  };
+
+  const resetPassword = () =>
+    act(() => api(`/users/${view!.id}/password`, { method: "PATCH", body: { password: reset } }), `Kata laluan ${view!.name} ditukar. Beritahu kata laluan baru kepadanya.`, () => setReset(""));
 
   const load = () => api<Person[]>(`/users?company=${company}`).then(setList);
 
@@ -130,7 +154,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
             </thead>
             <tbody>
               {shown.map((p) => (
-                <tr key={p.id} onClick={() => setView(p)}>
+                <tr key={p.id} onClick={() => openView(p)}>
                   <td>
                     <span className="cell-person">
                       <Avatar name={p.name} src={p.photo_key} />
@@ -142,11 +166,12 @@ export default function Users({ me, company }: { me: Me; company: number }) {
                   </td>
                   <td>
                     <span className={`pill role-${p.role}`}>{ROLE_LABEL[p.role]}</span>
+                    {!p.active && <span className="pill bad">Tidak aktif</span>}
                   </td>
                   <td className="hide-sm">{place(p)}</td>
                   <td className="hide-sm mono">{p.phone}</td>
                   <td className="end">
-                    <button className="icon-btn" aria-label={`Lihat ${p.name}`} onClick={() => setView(p)}>
+                    <button className="icon-btn" aria-label={`Lihat ${p.name}`} onClick={() => openView(p)}>
                       <Icon name="chevron" size={18} />
                     </button>
                   </td>
@@ -160,11 +185,8 @@ export default function Users({ me, company }: { me: Me; company: number }) {
       {view && (
         <Drawer
           title={view.name}
-          subtitle={ROLE_LABEL[view.role]}
-          onClose={() => {
-            setView(null);
-            setReset("");
-          }}
+          subtitle={view.active ? ROLE_LABEL[view.role] : `${ROLE_LABEL[view.role]} · Tidak aktif`}
+          onClose={() => setView(null)}
         >
           <dl className="facts">
             <dt>No. IC</dt>
@@ -194,13 +216,34 @@ export default function Users({ me, company }: { me: Me; company: number }) {
               </figure>
             )}
           </div>
-          {RESETS[actor]?.includes(view.role) && (
+          {canManage && (
+            <div className="reset">
+              <h3>Ubah maklumat</h3>
+              <Field label="Nama penuh" value={info.name} onChange={(v) => setInfo({ ...info, name: v })} />
+              <Field label="No. telefon (untuk log masuk)" value={info.phone} onChange={(v) => setInfo({ ...info, phone: v })} inputMode="tel" />
+              <button type="button" className="btn primary" disabled={!infoChanged || busy} onClick={saveInfo}>
+                <Icon name="check" size={18} /> Simpan maklumat
+              </button>
+            </div>
+          )}
+          {canManage && (
             <div className="reset">
               <h3>Tukar kata laluan</h3>
               <p className="muted">Guna bila {view.name} lupa kata laluan. Dia akan dilog keluar dan perlu log masuk dengan kata laluan baru.</p>
               <Field label="Kata laluan baru" type="password" value={reset} onChange={setReset} autoComplete="new-password" hint="Sekurang-kurangnya 8 aksara" />
-              <button type="button" className="btn primary" disabled={reset.length < 8 || resetBusy} onClick={resetPassword}>
-                <Icon name="key" size={18} /> {resetBusy ? "Menyimpan…" : "Simpan kata laluan"}
+              <button type="button" className="btn primary" disabled={reset.length < 8 || busy} onClick={resetPassword}>
+                <Icon name="key" size={18} /> Simpan kata laluan
+              </button>
+            </div>
+          )}
+          {canManage && (
+            <div className="reset">
+              <h3>Status akaun</h3>
+              <p className="muted">
+                {view.active ? "Nyahaktifkan bila pengguna berhenti kerja. Rekod resitnya kekal." : "Akaun ini tidak aktif dan tidak boleh log masuk."}
+              </p>
+              <button type="button" className={view.active ? "btn danger" : "btn primary"} disabled={busy} onClick={toggleActive}>
+                {view.active ? "Nyahaktifkan akaun" : "Aktifkan semula"}
               </button>
             </div>
           )}

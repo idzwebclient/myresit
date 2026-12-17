@@ -19,6 +19,7 @@ export type Branch = {
   address: string;
   phone: string;
   partner_id: number | null;
+  active: number;
   partner_name: string | null;
   manager_name: string | null;
 };

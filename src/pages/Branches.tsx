@@ -13,10 +13,14 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const [query, setQuery] = useState("");
+  const [edit, setEdit] = useState<Branch | null>(null);
+  const [draft, setDraft] = useState({ name: "", address: "", phone: "", active: true });
+  const [busy, setBusy] = useState(false);
   const toast = useToast();
   const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
   const isPartner = me.user.role === "partner";
   const canAdd = ["owner", "hq", "partner"].includes(me.user.role);
+  const canEdit = ["owner", "hq"].includes(me.user.role);
 
   const load = () => api<Branch[]>(`/branches?company=${company}`).then(setList);
 
@@ -33,6 +37,26 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
     load();
   }
 
+  function openEdit(b: Branch) {
+    setEdit(b);
+    setDraft({ name: b.name, address: b.address ?? "", phone: b.phone ?? "", active: !!b.active });
+  }
+
+  async function saveEdit() {
+    setBusy(true);
+    try {
+      await api(`/branches/${edit!.id}`, { method: "PATCH", body: { ...draft, company_id: company } });
+      toast(`Cawangan ${draft.name} disimpan`);
+      setEdit(null);
+      await load();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const changed = !!edit && (draft.name !== edit.name || draft.address !== (edit.address ?? "") || draft.phone !== (edit.phone ?? "") || draft.active !== !!edit.active);
   const q = query.trim().toLowerCase();
   const shown = (list ?? []).filter((b) => !q || `${b.name} ${b.code} ${b.state}`.toLowerCase().includes(q));
   const statePartners = partners.filter((p) => p.state === form.state);
@@ -69,7 +93,10 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
             <article key={b.id} className="card branch">
               <header>
                 <span className="code">{b.code}</span>
-                <span className="pill">{b.state}</span>
+                <span className="pills">
+                  {!b.active && <span className="pill bad">Tidak aktif</span>}
+                  <span className="pill">{b.state}</span>
+                </span>
               </header>
               <h3>{b.name}</h3>
               <dl className="mini">
@@ -84,9 +111,39 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
                   </>
                 )}
               </dl>
+              {canEdit && (
+                <button type="button" className="btn ghost sm" onClick={() => openEdit(b)}>
+                  Ubah
+                </button>
+              )}
             </article>
           ))}
         </div>
+      )}
+
+      {edit && (
+        <Drawer title="Ubah cawangan" subtitle={`${edit.code} · ${edit.state}`} onClose={() => setEdit(null)}>
+          <div className="steps">
+            <div className="steps-body">
+              <Field label="Nama cawangan" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
+              <Field label="Alamat" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
+              <Field label="No. telefon" value={draft.phone} onChange={(v) => setDraft({ ...draft, phone: v })} inputMode="tel" />
+              <label className="check">
+                <input type="checkbox" checked={!draft.active} onChange={(e) => setDraft({ ...draft, active: !e.target.checked })} />
+                Nyahaktifkan cawangan (resit baru tidak boleh dibuat di sini, rekod lama kekal)
+              </label>
+              <p className="muted">Kod cawangan dan negeri tidak boleh diubah kerana digunakan dalam nombor resit.</p>
+            </div>
+            <div className="drawer-foot">
+              <button type="button" className="btn ghost" onClick={() => setEdit(null)}>
+                Batal
+              </button>
+              <button type="button" className="btn primary" disabled={!changed || !draft.name.trim() || busy} onClick={saveEdit}>
+                {busy ? "Menyimpan…" : "Simpan"}
+              </button>
+            </div>
+          </div>
+        </Drawer>
       )}
 
       {open && (

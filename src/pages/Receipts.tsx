@@ -170,24 +170,24 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
               {rows.map((r) => (
                 <tr key={r.id} onClick={() => setViewId(r.id)}>
                   <td>
-                    <b className="mono">{r.number}</b>
+                    <b className="mono nowrap">{r.number}</b>
                     <small className="sub">
                       {r.created_at.slice(0, 16)} · {r.kind === "pajak" ? "Tebus pajak" : "Belian"}
                     </small>
                   </td>
                   <td>
-                    <b>{r.customer}</b>
+                    <b className="clip">{r.customer}</b>
                     <small className="sub mono">{r.phone}</small>
-                    {canSend && pending(r) && <span className="pill warn">Belum hantar</span>}
                   </td>
                   <td className="hide-sm">
-                    {r.branch}
-                    <small className="sub">{r.staff}</small>
+                    <span className="clip">{r.branch}</span>
+                    <small className="sub clip">{r.staff}</small>
                   </td>
                   <td className="hide-sm">{r.agent ?? "—"}</td>
                   <td className="r hide-sm">{grams(r.gold_g + r.silver_g)}</td>
                   <td className="r">
                     <b>{rm(r.paid_sen)}</b>
+                    {canSend && pending(r) && <small className="sub warn-text">Belum hantar</small>}
                   </td>
                 </tr>
               ))}
