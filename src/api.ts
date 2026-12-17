@@ -154,7 +154,9 @@ export type Wallet = {
   downline: { id: number; name: string; phone: string; count: number; grams: number; earned: number }[];
 };
 
-export type Purity = { id: number; metal: "emas" | "perak"; name: string };
+export type Purity = { id: number; metal: "emas" | "perak"; name: string; percent: number };
+
+export type Prices = { updated_at: string; base: { emas: number; perak: number }; list: (Purity & { gram: number; tael: number })[] };
 
 export type Settings = { purities: Purity[]; rate_gold: number; rate_silver: number };
 

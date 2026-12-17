@@ -10,17 +10,19 @@ import Earnings from "./pages/Earnings";
 import Login from "./pages/Login";
 import Payouts from "./pages/Payouts";
 import Profile from "./pages/Profile";
+import PriceList from "./pages/PriceList";
 import PublicReceipt from "./pages/PublicReceipt";
 import Receipts from "./pages/Receipts";
 import Settings from "./pages/Settings";
 import Users from "./pages/Users";
 import { Avatar, ToastProvider } from "./ui";
 
-export type Page = "home" | "receipts" | "earnings" | "payouts" | "settings" | "users" | "branches" | "companies" | "profile";
+export type Page = "home" | "receipts" | "prices" | "earnings" | "payouts" | "settings" | "users" | "branches" | "companies" | "profile";
 
 const NAV: { page: Page; label: string; icon: IconName; show: (me: Me) => boolean }[] = [
   { page: "home", label: "Utama", icon: "home", show: () => true },
   { page: "receipts", label: "Resit", icon: "receipt", show: () => true },
+  { page: "prices", label: "Harga", icon: "gem", show: (me) => me.user.role === "agent" },
   { page: "earnings", label: "Pendapatan", icon: "wallet", show: (me) => me.user.role === "agent" },
   { page: "payouts", label: "Withdraw", icon: "wallet", show: (me) => me.user.role === "hq" },
   { page: "companies", label: "Syarikat", icon: "building", show: (me) => me.user.role === "owner" },
@@ -161,6 +163,7 @@ function Shell() {
           </label>
         )}
         {current === "companies" && <Companies list={companies} reload={boot} />}
+        {current === "prices" && <PriceList />}
         {current === "earnings" && <Earnings me={me} />}
         {current === "payouts" && me.user.company_id && <Payouts company={me.user.company_id} />}
         {current === "settings" && me.user.company_id && <Settings company={me.user.company_id} />}

@@ -82,6 +82,6 @@ export async function requireUser(c: Context<App>, next: Next) {
   await next();
 }
 
-export function fail(status: 400 | 403 | 404 | 409, message: string): never {
+export function fail(status: 400 | 403 | 404 | 409 | 502, message: string): never {
   throw new HTTPException(status, { message });
 }

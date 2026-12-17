@@ -5,7 +5,10 @@ const number = new Intl.NumberFormat("ms-MY", { maximumFractionDigits: 2 });
 const dayLabel = new Intl.DateTimeFormat("ms-MY", { day: "numeric", month: "short", timeZone: "UTC" });
 const dayLong = new Intl.DateTimeFormat("ms-MY", { weekday: "short", day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
+const exact = new Intl.NumberFormat("ms-MY", { style: "currency", currency: "MYR", minimumFractionDigits: 2 });
+
 export const rm = (sen: number) => money.format(sen / 100);
+export const rmSen = (sen: number) => exact.format(sen / 100);
 export const rmShort = (sen: number) => `RM${compact.format(sen / 100)}`;
 export const grams = (g: number) => `${number.format(g)} g`;
 export const count = (n: number) => number.format(n);

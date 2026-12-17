@@ -1,6 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
-import { api, type Purity, type Settings as Data } from "../api";
+import { api, type Prices, type Purity, type Settings as Data } from "../api";
+import { rmSen } from "../format";
 import { Icon } from "../icons";
 import { Field, PageHead, Skeleton, useToast } from "../ui";
 
@@ -11,6 +12,8 @@ const METALS = [
 
 export default function Settings({ company }: { company: number }) {
   const [data, setData] = useState<Data | null>(null);
+  const [prices, setPrices] = useState<Prices | null>(null);
+  const [percent, setPercent] = useState<Record<number, string>>({});
   const [draft, setDraft] = useState({ emas: "", perak: "" });
   const [rates, setRates] = useState({ rate_gold: "", rate_silver: "" });
   const [busy, setBusy] = useState(false);
@@ -19,6 +22,8 @@ export default function Settings({ company }: { company: number }) {
   async function load() {
     const next = await api<Data>(`/settings?company=${company}`);
     setData(next);
+    setPercent(Object.fromEntries(next.purities.map((p) => [p.id, String(p.percent)])));
+    api<Prices>("/settings/prices").then(setPrices, () => setPrices(null));
     setRates({ rate_gold: String(next.rate_gold / 100), rate_silver: String(next.rate_silver / 100) });
   }
 
@@ -45,13 +50,30 @@ export default function Settings({ company }: { company: number }) {
       setDraft((d) => ({ ...d, [metal]: "" }));
     }, `Mutu ${draft[metal]} ditambah`);
 
+  const savePercent = (p: Purity) => {
+    if (Number(percent[p.id]) === p.percent) return;
+    run(() => api(`/settings/purities/${p.id}`, { method: "PATCH", body: { percent: percent[p.id] } }), `Peratus ${p.name} disimpan`);
+  };
+
+  const priceOf = (p: Purity) => {
+    const value = Number(percent[p.id]);
+    return prices && value > 0 ? rmSen(Math.round((prices.base[p.metal] * value) / 100)) : "—";
+  };
+
   const remove = (p: Purity) => run(() => api(`/settings/purities/${p.id}`, { method: "DELETE" }), `Mutu ${p.name} dibuang`);
 
   const saveRates = () => run(() => api("/settings/rates", { method: "PATCH", body: rates }), "Kadar komisen disimpan");
 
   return (
     <section>
-      <PageHead title="Tetapan" subtitle="Senarai mutu untuk borang resit dan kadar komisen agent" />
+      <PageHead
+        title="Tetapan"
+        subtitle={
+          prices
+            ? `Harga pasaran ${prices.updated_at}: emas ${rmSen(prices.base.emas)}/g (sell ÷ 37.8), perak ${rmSen(prices.base.perak)}/g (buy)`
+            : "Senarai mutu, harga untuk agent dan kadar komisen"
+        }
+      />
 
       {!data ? (
         <Skeleton />
@@ -65,14 +87,29 @@ export default function Settings({ company }: { company: number }) {
                   <b>{label}</b>
                   <span className="muted">{list.length} pilihan</span>
                 </div>
-                <div className="tags">
+                <div className="rows">
+                  <div className="row head">
+                    <span>Mutu</span>
+                    <span>% harga pasaran</span>
+                    <span className="r">Harga / g</span>
+                    <span />
+                  </div>
                   {list.map((p) => (
-                    <span key={p.id} className="tag">
-                      {p.name}
-                      <button type="button" aria-label={`Buang ${p.name}`} disabled={busy} onClick={() => remove(p)}>
-                        <Icon name="close" size={14} />
+                    <div key={p.id} className="row">
+                      <b>{p.name}</b>
+                      <input
+                        aria-label={`Peratus ${p.name}`}
+                        inputMode="decimal"
+                        value={percent[p.id] ?? ""}
+                        onChange={(e) => setPercent((x) => ({ ...x, [p.id]: e.target.value }))}
+                        onBlur={() => savePercent(p)}
+                        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                      />
+                      <span className="r">{priceOf(p)}</span>
+                      <button type="button" className="icon-btn" aria-label={`Buang ${p.name}`} disabled={busy} onClick={() => remove(p)}>
+                        <Icon name="close" size={16} />
                       </button>
-                    </span>
+                    </div>
                   ))}
                 </div>
                 <form

@@ -34,7 +34,7 @@ companies.post("/", async (c) => {
   )
     .bind(...fields(body), code)
     .first<{ id: number }>();
-  await c.env.DB.batch(DEFAULT_PURITIES.map(([metal, name]) => c.env.DB.prepare("INSERT INTO purities (company_id, metal, name) VALUES (?, ?, ?)").bind(row!.id, metal, name)));
+  await c.env.DB.batch(DEFAULT_PURITIES.map(([metal, name, percent]) => c.env.DB.prepare("INSERT INTO purities (company_id, metal, name, percent) VALUES (?, ?, ?, ?)").bind(row!.id, metal, name, percent)));
   return c.json(row);
 });
 
