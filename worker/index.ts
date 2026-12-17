@@ -8,6 +8,7 @@ import customers from "./customers";
 import files from "./files";
 import pub from "./public";
 import receipts from "./receipts";
+import reports from "./reports";
 import session from "./session";
 import settings from "./settings";
 import stats from "./stats";
@@ -33,6 +34,7 @@ app.use("/receipts/*", requireUser);
 app.use("/wallet/*", requireUser);
 app.use("/settings/*", requireUser);
 app.use("/customers/*", requireUser);
+app.use("/reports/*", requireUser);
 app.route("/companies", companies);
 app.route("/branches", branches);
 app.route("/users", users);
@@ -41,6 +43,7 @@ app.route("/receipts", receipts);
 app.route("/wallet", wallet);
 app.route("/settings", settings);
 app.route("/customers", customers);
+app.route("/reports", reports);
 
 app.notFound((c) => c.json({ error: "Tidak dijumpai" }, 404));
 app.onError((err, c) => {

@@ -14,11 +14,12 @@ import Profile from "./pages/Profile";
 import PriceList from "./pages/PriceList";
 import PublicReceipt from "./pages/PublicReceipt";
 import Receipts from "./pages/Receipts";
+import Reports from "./pages/Reports";
 import Settings from "./pages/Settings";
 import Users from "./pages/Users";
 import { Avatar, ToastProvider } from "./ui";
 
-export type Page = "home" | "receipts" | "customers" | "prices" | "earnings" | "payouts" | "settings" | "users" | "branches" | "companies" | "profile";
+export type Page = "home" | "receipts" | "customers" | "prices" | "earnings" | "payouts" | "settings" | "users" | "branches" | "companies" | "reports" | "profile";
 
 const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (me: Me) => boolean }[] = [
   { page: "home", label: "Utama", icon: "home", show: () => true },
@@ -31,6 +32,7 @@ const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (m
   { page: "branches", label: "Cawangan", icon: "store", show: (me) => !["agent", "staff"].includes(me.user.role) },
   { page: "users", label: "Pengguna", icon: "users", show: (me) => !["staff", "agent"].includes(me.user.role) },
   { page: "users", label: "Agent saya", short: "Agent", icon: "users", show: (me) => me.user.role === "agent" },
+  { page: "reports", label: "Laporan & Backup", short: "Laporan", icon: "print", show: (me) => ["owner", "hq"].includes(me.user.role) },
   { page: "settings", label: "Tetapan", icon: "settings", show: (me) => me.user.role === "hq" },
   { page: "profile", label: "Profil", icon: "user", show: () => true },
 ];
@@ -168,6 +170,7 @@ function Shell() {
             </select>
           </label>
         )}
+        {current === "reports" && <Reports me={me} companies={companies} />}
         {current === "companies" && <Companies list={companies} reload={boot} owner={me.user.role === "owner"} />}
         {current === "customers" && <Customers />}
         {current === "prices" && <PriceList />}
