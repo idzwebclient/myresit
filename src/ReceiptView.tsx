@@ -18,7 +18,7 @@ export function waLink(r: ReceiptDetail, to: "customer" | "agent") {
   const total = grams(r.gold_g + r.silver_g);
   const text =
     to === "customer"
-      ? `Assalamualaikum ${r.customer},\nTerima kasih kerana berurusan dengan ${r.company} (${r.branch}).\n\nNo. resit: ${r.number}\nJumlah dibayar: ${rmSen(r.paid_sen)}\n\nResit penuh: ${publicLink(r)}${r.customer_agent ? `\n\nAnda juga agent ${r.company}. Log masuk di ${location.origin} dengan no. telefon anda. Kata laluan asal: 6 digit akhir No. IC anda. Anda perlu tukar kata laluan semasa log masuk kali pertama.` : ""}`
+      ? `Assalamualaikum ${r.customer},\nTerima kasih kerana berurusan dengan ${r.company} (${r.branch}).\n\nNo. resit: ${r.number}\nJumlah dibayar: ${rmSen(r.paid_sen)}\n\nResit penuh: ${publicLink(r)}${r.customer_agent ? `\n\nKalau anda nak tengok harga emas semasa untuk jual ke ${r.company}, log masuk di ${location.origin} dengan no. telefon anda. Kata laluan asal: 6 digit akhir No. IC anda. Anda perlu tukar kata laluan semasa log masuk kali pertama.` : ""}`
       : `Hai ${r.agent},\nCustomer anda ${r.customer} (${r.phone}) telah berurusan di ${r.branch}.\n\nNo. resit: ${r.number}\nBerat: ${total}\n\nResit penuh: ${publicLink(r)}`;
   return `https://wa.me/${waNumber(to === "customer" ? r.phone : r.agent_phone!)}?text=${encodeURIComponent(text)}`;
 }
