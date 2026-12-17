@@ -224,7 +224,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                 <th className="hide-sm">Cawangan</th>
                 {agentOn && <th className="hide-sm">Agent</th>}
                 <th className="r hide-sm">Berat</th>
-                <th className="r">Dibayar</th>
+                <th className="r hide-sm">Dibayar</th>
               </tr>
             </thead>
             <tbody>
@@ -248,6 +248,10 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                         </span>
                       )}
                     </small>
+                    <small className="sub show-sm">
+                      <b>{rmSen(r.paid_sen)}</b>
+                      {canSend && pending(r) && <span className="warn-text"> · Belum hantar</span>}
+                    </small>
                   </td>
                   <td className="hide-sm">
                     <span className="clip">{r.branch}</span>
@@ -255,7 +259,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                   </td>
                   {agentOn && <td className="hide-sm">{r.agent ?? "—"}</td>}
                   <td className="r hide-sm">{grams(r.gold_g + r.silver_g)}</td>
-                  <td className="r">
+                  <td className="r hide-sm">
                     <b className="nowrap">{rmSen(r.paid_sen)}</b>
                     {canSend && pending(r) && <small className="sub warn-text">Belum hantar</small>}
                   </td>

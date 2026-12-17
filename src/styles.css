@@ -43,8 +43,17 @@
   box-sizing: border-box;
 }
 
+html,
+body {
+  overflow-x: clip;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
 body {
   margin: 0;
+  touch-action: manipulation;
 }
 
 body.locked {
@@ -3652,4 +3661,12 @@ a.btn {
 .change-actions label {
   flex: 1 1 220px;
   margin: 0;
+}
+
+@media (pointer: coarse) {
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
 }
