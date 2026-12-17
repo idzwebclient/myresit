@@ -1,0 +1,67 @@
+/*! © Trulab Production. Developed by Trulab Studio Division. */
+import { Hono } from "hono";
+import { type App, checkPassword, currentUser, endSession, fail, hashPassword, requireUser, startSession } from "./auth";
+import * as check from "./check";
+
+const session = new Hono<App>();
+
+session.get("/setup", async (c) => {
+  const owner = await c.env.DB.prepare("SELECT 1 FROM users WHERE role = 'owner' LIMIT 1").first();
+  return c.json({ needed: !owner });
+});
+
+session.post("/setup", async (c) => {
+  const body = await check.body(c);
+  if (!c.env.SETUP_KEY || body.key !== c.env.SETUP_KEY) fail(403, "Kunci setup salah");
+  if (await c.env.DB.prepare("SELECT 1 FROM users WHERE role = 'owner' LIMIT 1").first()) fail(409, "Owner sudah wujud");
+  const row = await c.env.DB.prepare(
+    "INSERT INTO users (role, name, ic_no, phone, password_hash) VALUES ('owner', ?, ?, ?, ?) RETURNING id",
+  )
+    .bind(check.text(body, "name", "Nama"), check.ic(body), check.phone(body), await hashPassword(check.password(body)))
+    .first<{ id: number }>();
+  await startSession(c, row!.id);
+  return c.json({ ok: true });
+});
+
+session.post("/login", async (c) => {
+  const body = await check.body(c);
+  const user = await c.env.DB.prepare("SELECT id, password_hash FROM users WHERE phone = ? AND active = 1")
+    .bind(check.phone(body))
+    .first<{ id: number; password_hash: string }>();
+  const ok = user && (await checkPassword(String(body.password ?? ""), user.password_hash));
+  if (!ok) fail(400, "No. telefon atau kata laluan salah");
+  await startSession(c, user.id);
+  return c.json({ ok: true });
+});
+
+session.post("/logout", async (c) => {
+  await endSession(c);
+  return c.json({ ok: true });
+});
+
+session.get("/me", async (c) => {
+  const user = await currentUser(c);
+  if (!user) return c.json({ user: null, company: null, branch: null });
+  const company = user.company_id
+    ? await c.env.DB.prepare("SELECT id, name, code, logo_key FROM companies WHERE id = ?").bind(user.company_id).first()
+    : null;
+  const branch = user.branch_id
+    ? await c.env.DB.prepare("SELECT id, name, code FROM branches WHERE id = ?").bind(user.branch_id).first()
+    : null;
+  return c.json({ user, company, branch });
+});
+
+session.post("/password", requireUser, async (c) => {
+  const body = await check.body(c);
+  const user = c.get("user");
+  const row = await c.env.DB.prepare("SELECT password_hash FROM users WHERE id = ?").bind(user.id).first<{ password_hash: string }>();
+  if (!(await checkPassword(String(body.current ?? ""), row!.password_hash))) fail(400, "Kata laluan semasa salah");
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(check.password(body, "next")), user.id),
+    c.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(user.id),
+  ]);
+  await startSession(c, user.id);
+  return c.json({ ok: true });
+});
+
+export default session;

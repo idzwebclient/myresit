@@ -1,0 +1,53 @@
+/*! © Trulab Production. Developed by Trulab Studio Division. */
+import { Hono } from "hono";
+import { STATES } from "../shared/roles";
+import { type App, fail } from "./auth";
+import * as check from "./check";
+import { branchFilter, companyFor } from "./scope";
+
+const branches = new Hono<App>();
+
+branches.get("/", async (c) => {
+  const company = await companyFor(c, c.req.query("company"));
+  const filter = branchFilter(c);
+  const { results } = await c.env.DB.prepare(
+    `SELECT b.id, b.name, b.code, b.state, b.address, b.phone, b.partner_id, b.active, p.name AS partner_name,
+       (SELECT name FROM users m WHERE m.branch_id = b.id AND m.role = 'manager' AND m.active = 1) AS manager_name
+     FROM branches b LEFT JOIN users p ON p.id = b.partner_id
+     WHERE b.company_id = ? AND ${filter.sql} ORDER BY b.state, b.name`,
+  )
+    .bind(company, ...filter.args)
+    .all();
+  return c.json(results);
+});
+
+branches.post("/", async (c) => {
+  const user = c.get("user");
+  if (!["owner", "hq", "partner"].includes(user.role)) fail(403, "Tiada kebenaran");
+  const body = await check.body(c);
+  const company = await companyFor(c, body.company_id);
+  const isPartner = user.role === "partner";
+  const partnerId = isPartner ? user.id : check.id(body, "partner_id");
+  const state = isPartner ? user.state! : check.oneOf(body.state, STATES, "Negeri");
+
+  if (!isPartner && partnerId) {
+    const partner = await c.env.DB.prepare("SELECT state FROM users WHERE id = ? AND company_id = ? AND role = 'partner'")
+      .bind(partnerId, company)
+      .first<{ state: string }>();
+    if (!partner) fail(400, "Partner tidak dijumpai");
+    if (partner.state !== state) fail(400, "Negeri cawangan mesti sama dengan negeri partner");
+  }
+
+  const code = check.code(body, "code", "Kod cawangan", 1, 4);
+  if (await c.env.DB.prepare("SELECT 1 FROM branches WHERE company_id = ? AND code = ?").bind(company, code).first()) {
+    fail(409, "Kod cawangan sudah digunakan");
+  }
+  const row = await c.env.DB.prepare(
+    "INSERT INTO branches (company_id, partner_id, name, code, state, address, phone) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
+  )
+    .bind(company, partnerId, check.text(body, "name", "Nama cawangan"), code, state, check.optional(body, "address"), check.optional(body, "phone", 30))
+    .first();
+  return c.json(row);
+});
+
+export default branches;

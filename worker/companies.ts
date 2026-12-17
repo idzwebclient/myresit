@@ -1,0 +1,53 @@
+/*! © Trulab Production. Developed by Trulab Studio Division. */
+import { Hono } from "hono";
+import { type App, fail } from "./auth";
+import * as check from "./check";
+
+const companies = new Hono<App>();
+
+const fields = (body: Record<string, unknown>) => [
+  check.text(body, "name", "Nama syarikat"),
+  check.optional(body, "ssm", 40),
+  check.optional(body, "address"),
+  check.optional(body, "phone", 30),
+  check.optional(body, "logo_key", 120) || null,
+];
+
+companies.get("/", async (c) => {
+  const user = c.get("user");
+  const sql = "SELECT id, name, code, ssm, address, phone, logo_key, active FROM companies";
+  const { results } =
+    user.role === "owner"
+      ? await c.env.DB.prepare(`${sql} ORDER BY name`).all()
+      : await c.env.DB.prepare(`${sql} WHERE id = ?`).bind(user.company_id).all();
+  return c.json(results);
+});
+
+companies.post("/", async (c) => {
+  if (c.get("user").role !== "owner") fail(403, "Hanya Owner boleh tambah syarikat");
+  const body = await check.body(c);
+  const code = check.code(body, "code", "Kod syarikat", 2, 4);
+  if (await c.env.DB.prepare("SELECT 1 FROM companies WHERE code = ?").bind(code).first()) fail(409, "Kod syarikat sudah digunakan");
+  const row = await c.env.DB.prepare(
+    "INSERT INTO companies (name, ssm, address, phone, logo_key, code) VALUES (?, ?, ?, ?, ?, ?) RETURNING id",
+  )
+    .bind(...fields(body), code)
+    .first();
+  return c.json(row);
+});
+
+companies.patch("/:id", async (c) => {
+  const user = c.get("user");
+  const id = Number(c.req.param("id"));
+  if (!(user.role === "owner" || (user.role === "hq" && user.company_id === id))) fail(403, "Tiada kebenaran");
+  const body = await check.body(c);
+  await c.env.DB.prepare("UPDATE companies SET name = ?, ssm = ?, address = ?, phone = ?, logo_key = ? WHERE id = ?")
+    .bind(...fields(body), id)
+    .run();
+  if (user.role === "owner" && typeof body.active === "boolean") {
+    await c.env.DB.prepare("UPDATE companies SET active = ? WHERE id = ?").bind(body.active ? 1 : 0, id).run();
+  }
+  return c.json({ ok: true });
+});
+
+export default companies;

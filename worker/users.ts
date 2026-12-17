@@ -1,0 +1,91 @@
+/*! © Trulab Production. Developed by Trulab Studio Division. */
+import { Hono } from "hono";
+import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLES, STATES } from "../shared/roles";
+import { type App, fail, hashPassword } from "./auth";
+import * as check from "./check";
+import { companyFor } from "./scope";
+
+const users = new Hono<App>();
+
+const COLUMNS = `u.id, u.role, u.name, u.ic_no, u.phone, u.state, u.branch_id, u.photo_key, u.ic_key, u.active,
+  u.created_at, b.name AS branch_name, r.name AS recruiter_name`;
+
+users.get("/", async (c) => {
+  const user = c.get("user");
+  const company = await companyFor(c, c.req.query("company"));
+  const where: Record<string, [string, unknown[]]> = {
+    partner: ["(b.partner_id = ? OR (u.role = 'agent' AND u.state = ?))", [user.id, user.state]],
+    manager: ["u.branch_id = ? AND u.role = 'staff'", [user.branch_id]],
+    agent: ["u.recruited_by = ?", [user.id]],
+    staff: ["u.id = ?", [user.id]],
+  };
+  const [sql, args] = where[user.role] ?? ["1 = 1", []];
+  const { results } = await c.env.DB.prepare(
+    `SELECT ${COLUMNS} FROM users u
+     LEFT JOIN branches b ON b.id = u.branch_id
+     LEFT JOIN users r ON r.id = u.recruited_by
+     WHERE u.company_id = ? AND ${sql} ORDER BY u.role, u.name`,
+  )
+    .bind(company, ...args)
+    .all();
+  return c.json(results);
+});
+
+users.post("/", async (c) => {
+  const actor = c.get("user");
+  const body = await check.body(c);
+  const role = check.oneOf(body.role, ROLES, "Peranan");
+  if (!CREATES[actor.role].includes(role)) fail(403, "Anda tidak boleh daftar peranan ini");
+
+  const company = await companyFor(c, body.company_id);
+  const name = check.text(body, "name", "Nama");
+  const icNo = check.ic(body);
+  const phone = check.phone(body);
+  const password = check.password(body);
+  const photo = check.text(body, "photo_key", "Gambar diri", 120);
+  const icPhoto = check.text(body, "ic_key", "Gambar IC", 120);
+  for (const key of [photo, icPhoto]) if (!key.startsWith(`c${company}/`)) fail(400, "Fail gambar tidak sah");
+
+  let state: string | null = null;
+  let branchId: number | null = null;
+  let recruiter: number | null = null;
+
+  if (NEEDS_STATE.includes(role)) {
+    state = ["partner", "agent"].includes(actor.role) ? actor.state : check.oneOf(body.state, STATES, "Negeri");
+  }
+
+  if (role === "agent") {
+    recruiter = actor.role === "agent" ? actor.id : check.id(body, "recruited_by");
+    if (recruiter && actor.role !== "agent") {
+      const ok = await c.env.DB.prepare("SELECT 1 FROM users WHERE id = ? AND company_id = ? AND role = 'agent' AND state = ?")
+        .bind(recruiter, company, state)
+        .first();
+      if (!ok) fail(400, "Agent perekrut mesti dari negeri yang sama");
+    }
+  }
+
+  if (NEEDS_BRANCH.includes(role)) {
+    branchId = actor.role === "manager" ? actor.branch_id : check.id(body, "branch_id");
+    const branch = branchId
+      ? await c.env.DB.prepare("SELECT partner_id FROM branches WHERE id = ? AND company_id = ?").bind(branchId, company).first<{ partner_id: number | null }>()
+      : null;
+    if (!branch) fail(400, "Pilih cawangan");
+    if (actor.role === "partner" && branch.partner_id !== actor.id) fail(403, "Cawangan ini bukan di bawah anda");
+    if (role === "manager") {
+      const taken = await c.env.DB.prepare("SELECT 1 FROM users WHERE branch_id = ? AND role = 'manager' AND active = 1").bind(branchId).first();
+      if (taken) fail(409, "Cawangan ini sudah ada manager");
+    }
+  }
+
+  if (await c.env.DB.prepare("SELECT 1 FROM users WHERE phone = ?").bind(phone).first()) fail(409, "No. telefon sudah didaftarkan");
+
+  const row = await c.env.DB.prepare(
+    `INSERT INTO users (company_id, role, name, ic_no, phone, password_hash, state, branch_id, recruited_by, photo_key, ic_key, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+  )
+    .bind(company, role, name, icNo, phone, await hashPassword(password), state, branchId, recruiter, photo, icPhoto, actor.id)
+    .first();
+  return c.json(row);
+});
+
+export default users;

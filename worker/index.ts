@@ -1,0 +1,36 @@
+/*! © Trulab Production. Developed by Trulab Studio Division. */
+import { Hono } from "hono";
+import { HTTPException } from "hono/http-exception";
+import { type App, requireUser } from "./auth";
+import branches from "./branches";
+import companies from "./companies";
+import files from "./files";
+import session from "./session";
+import users from "./users";
+
+const app = new Hono<App>().basePath("/api");
+
+app.use(async (c, next) => {
+  await next();
+  c.header("x-rev", "747020313536");
+  c.header("cache-control", c.res.headers.get("cache-control") ?? "no-store");
+});
+
+app.route("/", session);
+app.route("/files", files);
+app.use("/companies/*", requireUser);
+app.use("/branches/*", requireUser);
+app.use("/users/*", requireUser);
+app.route("/companies", companies);
+app.route("/branches", branches);
+app.route("/users", users);
+
+app.notFound((c) => c.json({ error: "Tidak dijumpai" }, 404));
+app.onError((err, c) => {
+  if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
+  if (err instanceof SyntaxError) return c.json({ error: "Data tidak sah" }, 400);
+  console.error(err);
+  return c.json({ error: "Ralat sistem. Cuba lagi." }, 500);
+});
+
+export default app;
