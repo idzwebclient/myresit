@@ -1069,6 +1069,7 @@ button {
 .drawer-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
 }
 
@@ -1697,7 +1698,7 @@ select {
 .cam-inline.shot-slip .cam-stage,
 .cam-inline.shot-bill .cam-stage {
   aspect-ratio: 3 / 4;
-  max-height: 62vh;
+  max-height: 52svh;
 }
 
 .photo.live {
@@ -1705,12 +1706,15 @@ select {
   cursor: default;
 }
 
-
-
-
 .cam-stage {
   position: relative;
   overflow: hidden;
+  touch-action: pan-y;
+}
+
+.cam-stage > video:not(.cam-shot),
+.cam-frame {
+  pointer-events: none;
 }
 
 .cam-stage > video,
@@ -1798,7 +1802,6 @@ select {
   width: 100%;
 }
 
-
 .btn.dark {
   background: rgb(255 255 255 / 10%);
   border-color: rgb(255 255 255 / 25%);
@@ -1842,7 +1845,6 @@ select {
   font-variant-numeric: tabular-nums;
   background: #e5484d;
 }
-
 
 .make {
   display: grid;
@@ -3064,7 +3066,6 @@ a.btn {
   height: 18px;
   accent-color: var(--danger);
 }
-
 
 .nowrap {
   white-space: nowrap;
