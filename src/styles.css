@@ -901,16 +901,34 @@ button {
 
 .company {
   display: flex;
-  gap: 16px;
+  flex-direction: column;
+}
+
+.company-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  margin-bottom: 16px;
+}
+
+.company-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.company-title h3 {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
 .company-logo {
   display: grid;
   place-items: center;
-  width: 64px;
-  height: 64px;
+  width: 52px;
+  height: 52px;
   flex: none;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--side);
   color: var(--gold);
   overflow: hidden;
@@ -923,7 +941,7 @@ button {
 }
 
 .company .muted {
-  margin: 2px 0 10px;
+  margin: 2px 0 0;
   font-size: 0.88rem;
 }
 
@@ -1294,7 +1312,7 @@ button {
   margin-bottom: 20px;
 }
 
-@media (min-width: 900px) {
+@media (min-width: 1440px) {
   .filters {
     grid-template-columns: auto 1fr;
     align-items: center;
@@ -2957,7 +2975,7 @@ a.btn {
 
 .clip {
   display: block;
-  max-width: 200px;
+  max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -2968,8 +2986,21 @@ a.btn {
   font-weight: 600;
 }
 
-.branch > .btn {
-  margin-top: 14px;
+.card-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+.card .mini + .card-foot {
+  margin-top: 16px;
+}
+
+.branch {
+  display: flex;
+  flex-direction: column;
 }
 
 .check {
@@ -2989,9 +3020,6 @@ a.btn {
   accent-color: var(--danger);
 }
 
-.company .btn {
-  margin-top: 12px;
-}
 
 .nowrap {
   white-space: nowrap;
@@ -3196,4 +3224,128 @@ a.btn {
 .report-list td:nth-child(2),
 .report-list td:nth-child(n + 6) {
   white-space: nowrap;
+}
+
+.co-switch {
+  position: relative;
+  margin-bottom: 20px;
+}
+
+.co-current,
+.co-list button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+
+.co-current:disabled {
+  cursor: default;
+}
+
+.co-current > span,
+.co-list button > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.co-current b,
+.co-list b {
+  display: block;
+  overflow: hidden;
+  font-size: 0.92rem;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.co-current small,
+.co-list small {
+  font-size: 0.75rem;
+  opacity: 0.65;
+}
+
+.co-current img,
+.co-list img,
+.co-switch .mark {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  object-fit: contain;
+}
+
+.co-list img,
+.co-list .mark {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+}
+
+.co-current svg {
+  flex: none;
+  opacity: 0.6;
+  transform: rotate(90deg);
+  transition: transform 0.15s;
+}
+
+.co-switch.open .co-current svg {
+  transform: rotate(-90deg);
+}
+
+.co-current:not(:disabled):hover,
+.co-switch.open .co-current {
+  background: var(--side-2);
+  border-color: #262932;
+}
+
+.co-list {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  z-index: 30;
+  display: grid;
+  gap: 2px;
+  max-height: 320px;
+  margin: 0;
+  padding: 6px;
+  overflow-y: auto;
+  list-style: none;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 22%);
+}
+
+.co-list button:hover {
+  background: var(--bg);
+}
+
+.co-list button.on {
+  background: var(--bg);
+  border-color: var(--line);
+}
+
+.co-list button.on svg {
+  color: var(--gold-ink);
+}
+
+.co-switch.light .co-current {
+  background: var(--surface);
+  border-color: var(--line);
+}
+
+.co-switch.light .co-current:not(:disabled):hover,
+.co-switch.light.open .co-current {
+  background: var(--surface);
+  border-color: var(--gold);
 }

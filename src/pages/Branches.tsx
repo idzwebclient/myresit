@@ -112,9 +112,11 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
                 )}
               </dl>
               {canEdit && (
-                <button type="button" className="btn ghost sm" onClick={() => openEdit(b)}>
-                  Ubah
-                </button>
+                <footer className="card-foot">
+                  <button type="button" className="btn ghost sm" onClick={() => openEdit(b)}>
+                    Ubah maklumat
+                  </button>
+                </footer>
               )}
             </article>
           ))}

@@ -1,5 +1,5 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ROLE_LABEL } from "../shared/roles";
 import { api, type Company, fileUrl, type Me, type Session } from "./api";
 import { Icon, type IconName } from "./icons";
@@ -37,6 +37,8 @@ const NAV: { page: Page; label: string; short?: string; icon: IconName; show: (m
   { page: "profile", label: "Profil", icon: "user", show: () => true },
 ];
 
+const PICKED = "company";
+
 const pageFromUrl = () => (location.pathname.slice(1) as Page) || "home";
 
 export default function App() {
@@ -68,7 +70,8 @@ function Shell() {
     setGate("in");
     const list = await api<Company[]>("/companies");
     setCompanies(list);
-    setCompany((current) => current ?? signedIn.user.company_id ?? list[0]?.id ?? null);
+    const saved = Number(localStorage.getItem(PICKED));
+    setCompany((current) => current ?? signedIn.user.company_id ?? list.find((c) => c.id === saved)?.id ?? list[0]?.id ?? null);
   }
 
   useEffect(() => {
@@ -83,6 +86,11 @@ function Shell() {
     history.pushState(null, "", next === "home" ? "/" : `/${next}`);
     setPage(next);
     scrollTo(0, 0);
+  }
+
+  function pick(id: number) {
+    localStorage.setItem(PICKED, String(id));
+    setCompany(id);
   }
 
   async function logout() {
@@ -105,25 +113,16 @@ function Shell() {
   return (
     <div className="app">
       <aside className="sidebar">
-        <div className="side-brand">
-          {brand?.logo_key ? <img src={fileUrl(brand.logo_key)} alt="" /> : <span className="mark"><Icon name="gem" size={20} /></span>}
-          <span>
-            <b>{brand?.name ?? "myrisit"}</b>
-            <small>{me.user.role === "owner" ? "Konsol Owner" : "Sistem Resit"}</small>
-          </span>
-        </div>
-
-        {me.user.role === "owner" && companies.length > 0 && (
-          <label className="switcher">
-            <span className="label">Syarikat aktif</span>
-            <select value={company ?? ""} onChange={(e) => setCompany(Number(e.target.value))}>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+        {me.user.role === "owner" ? (
+          <CompanySwitcher companies={companies} value={company} onChange={pick} />
+        ) : (
+          <div className="side-brand">
+            {brand?.logo_key ? <img src={fileUrl(brand.logo_key)} alt="" /> : <span className="mark"><Icon name="gem" size={20} /></span>}
+            <span>
+              <b>{brand?.name ?? "myrisit"}</b>
+              <small>Sistem Resit</small>
+            </span>
+          </div>
         )}
 
         <nav className="side-nav" aria-label="Menu utama">
@@ -159,16 +158,9 @@ function Shell() {
 
       <main className="main">
         {me.user.role === "owner" && needsCompany && companies.length > 0 && (
-          <label className="switcher mobile-only">
-            <span className="label">Syarikat aktif</span>
-            <select value={company ?? ""} onChange={(e) => setCompany(Number(e.target.value))}>
-              {companies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="mobile-only">
+            <CompanySwitcher companies={companies} value={company} onChange={pick} light />
+          </div>
         )}
         {current === "reports" && <Reports me={me} companies={companies} />}
         {current === "companies" && <Companies list={companies} reload={boot} owner={me.user.role === "owner"} />}
@@ -201,6 +193,67 @@ function Shell() {
           </button>
         ))}
       </nav>
+    </div>
+  );
+}
+
+function CompanySwitcher({ companies, value, onChange, light = false }: { companies: Company[]; value: number | null; onChange: (id: number) => void; light?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const active = companies.find((c) => c.id === value) ?? null;
+  const many = companies.length > 1;
+
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: Event) => (e instanceof KeyboardEvent ? e.key === "Escape" : !box.current?.contains(e.target as Node)) && setOpen(false);
+    addEventListener("pointerdown", close);
+    addEventListener("keydown", close);
+    return () => {
+      removeEventListener("pointerdown", close);
+      removeEventListener("keydown", close);
+    };
+  }, [open]);
+
+  const logo = (c: Company | null) => (c?.logo_key ? <img src={fileUrl(c.logo_key)} alt="" /> : <span className="mark"><Icon name="gem" size={18} /></span>);
+
+  return (
+    <div ref={box} className={`co-switch${light ? " light" : ""}${open ? " open" : ""}`}>
+      <button type="button" className="co-current" disabled={!many} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
+        {logo(active)}
+        <span>
+          <b>{active?.name ?? "Pilih syarikat"}</b>
+          <small>{many ? `Konsol Owner · ${companies.length} syarikat` : "Konsol Owner"}</small>
+        </span>
+        {many && <Icon name="chevron" size={16} />}
+      </button>
+      {open && (
+        <ul className="co-list" role="listbox" aria-label="Pilih syarikat">
+          {companies.map((c) => (
+            <li key={c.id}>
+              <button
+                type="button"
+                role="option"
+                aria-selected={c.id === value}
+                className={c.id === value ? "on" : ""}
+                onClick={() => {
+                  onChange(c.id);
+                  setOpen(false);
+                }}
+              >
+                {logo(c)}
+                <span>
+                  <b>{c.name}</b>
+                  <small>
+                    Kod {c.code}
+                    {!c.active && " · Digantung"}
+                  </small>
+                </span>
+                {c.id === value && <Icon name="check" size={16} />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

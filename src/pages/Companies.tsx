@@ -68,19 +68,29 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
         <div className="grid">
           {list.map((co) => (
             <article key={co.id} className="card company">
-              <div className="company-logo">{co.logo_key ? <img src={fileUrl(co.logo_key)} alt={`Logo ${co.name}`} /> : <Icon name="building" size={28} />}</div>
-              <div>
-                <h3>{co.name}</h3>
-                <p className="muted">{co.address || "Tiada alamat"}</p>
-                <div className="meta">
-                  <span className="code">{co.code}</span>
-                  <span className="pill">SSM {co.ssm || "—"}</span>
-                  <span className={co.active ? "pill ok" : "pill"}>{co.active ? "Aktif" : "Digantung"}</span>
+              <header className="company-head">
+                <div className="company-logo">{co.logo_key ? <img src={fileUrl(co.logo_key)} alt={`Logo ${co.name}`} /> : <Icon name="building" size={26} />}</div>
+                <div className="company-title">
+                  <h3>{co.name}</h3>
+                  <p className="muted">{co.address || "Tiada alamat"}</p>
                 </div>
+                <span className={co.active ? "pill ok" : "pill bad"}>{co.active ? "Aktif" : "Digantung"}</span>
+              </header>
+              <dl className="mini">
+                <dt>Kod resit</dt>
+                <dd>
+                  <span className="code">{co.code}</span>
+                </dd>
+                <dt>No. SSM</dt>
+                <dd className="mono">{co.ssm || "—"}</dd>
+                <dt>Telefon</dt>
+                <dd className="mono">{co.phone || "—"}</dd>
+              </dl>
+              <footer className="card-foot">
                 <button type="button" className="btn ghost sm" onClick={() => openEdit(co)}>
-                  Ubah
+                  Ubah maklumat
                 </button>
-              </div>
+              </footer>
             </article>
           ))}
         </div>

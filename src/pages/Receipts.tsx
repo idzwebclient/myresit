@@ -188,7 +188,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                   <td className="hide-sm">{r.agent ?? "—"}</td>
                   <td className="r hide-sm">{grams(r.gold_g + r.silver_g)}</td>
                   <td className="r">
-                    <b>{rm(r.paid_sen)}</b>
+                    <b className="nowrap">{rmSen(r.paid_sen)}</b>
                     {canSend && pending(r) && <small className="sub warn-text">Belum hantar</small>}
                   </td>
                 </tr>
