@@ -98,7 +98,9 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
   const picked = companies.filter((c) => !f.company || c.id === Number(f.company));
   const agentOn = picked.some((c) => c.features.includes("agent"));
 
-  const list = rows ?? [];
+  const all = rows ?? [];
+  const list = useMemo(() => all.filter((r) => !r.void_at), [all]);
+  const voided = all.length - list.length;
   const totals = useMemo(
     () => ({
       paid: list.reduce((a, r) => a + r.paid_sen, 0),
@@ -144,7 +146,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
   async function runBackup() {
     setProgress(0);
     try {
-      const { blob, missing } = await backup(list, video, owner && !f.company, setProgress);
+      const { blob, missing } = await backup(all, video, owner && !f.company, setProgress);
       save(blob, `${fileBase}.zip`);
       toast(missing ? `Backup dimuat turun tetapi ${missing} fail gagal. Senarai ada dalam ZIP. Cuba backup semula.` : "Backup siap dimuat turun");
     } catch (e) {
@@ -248,7 +250,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
         <>
           <div className="report-kpis">
             {[
-              ["Resit", count(list.length)],
+              ["Resit", voided ? `${count(list.length)} (+${count(voided)} batal)` : count(list.length)],
               ["Dibayar kepada customer", rmSen(totals.paid)],
               ["Tebus surat pajak", rmSen(totals.redeem)],
               ["Emas", grams(totals.gold)],
@@ -265,10 +267,10 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
           <div className="card export-card">
             <div className="card-head">
               <h2>Muat turun</h2>
-              <span className="muted">{count(list.length)} resit dipilih</span>
+              <span className="muted">{count(all.length)} resit dipilih{voided ? ` (${count(voided)} batal)` : ""}</span>
             </div>
             <div className="export-actions">
-              <button type="button" className="btn ghost" onClick={() => save(new Blob([toCsv(list)], { type: "text/csv;charset=utf-8" }), `${fileBase}.csv`)}>
+              <button type="button" className="btn ghost" onClick={() => save(new Blob([toCsv(all)], { type: "text/csv;charset=utf-8" }), `${fileBase}.csv`)}>
                 <Icon name="receipt" size={18} /> CSV resit
               </button>
               <button type="button" className="btn ghost" onClick={claimsFile}>
@@ -281,12 +283,12 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
                 <Icon name="print" size={18} /> Cetak semua resit
               </button>
               <button type="button" className="btn primary" onClick={runBackup} disabled={progress !== null}>
-                <Icon name="shield" size={18} /> {progress !== null ? `Menyediakan ${progress}/${list.length}…` : "Backup ZIP"}
+                <Icon name="shield" size={18} /> {progress !== null ? `Menyediakan ${progress}/${all.length}…` : "Backup ZIP"}
               </button>
             </div>
             <label className="check">
               <input type="checkbox" checked={video} onChange={(e) => setVideo(e.target.checked)} />
-              Termasuk video akuan dalam backup (anggaran {estimateMb(list, video)}MB)
+              Termasuk video akuan dalam backup (anggaran {estimateMb(all, video)}MB)
             </label>
             <p className="muted">Untuk PDF, pilih "Simpan sebagai PDF" dalam tetingkap cetak. Backup ZIP disusun ikut negeri, cawangan dan no. resit.</p>
           </div>
@@ -329,7 +331,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
         createPortal(
           <div className="print-batch">
             {printing === "receipts" ? (
-              list.map((r) => <ReceiptView key={r.id} r={r} media={(kind) => fileUrl(kind === "logo" ? r.logo_key : r[`${kind}_key`])} />)
+              all.map((r) => <ReceiptView key={r.id} r={r} media={(kind) => fileUrl(kind === "logo" ? r.logo_key : r[`${kind}_key`])} />)
             ) : (
               <article className="report-doc">
                 <header>
@@ -352,7 +354,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
                 </header>
                 <section className="report-sum">
                   {[
-                    ["Resit", count(list.length)],
+                    ["Resit", voided ? `${count(list.length)} (+${count(voided)} batal)` : count(list.length)],
                     ["Dibayar", rmSen(totals.paid)],
                     ["Tebus pajak", rmSen(totals.redeem)],
                     ["Emas", grams(totals.gold)],

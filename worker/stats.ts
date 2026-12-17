@@ -17,7 +17,7 @@ stats.get("/", async (c) => {
   const company = await companyFor(c, q.company);
   const [scopeSql, scopeArgs] = receiptScope(user);
 
-  const base = ["r.company_id = ?", scopeSql];
+  const base = ["r.company_id = ?", "r.void_at IS NULL", scopeSql];
   const baseArgs: unknown[] = [company, ...scopeArgs];
   const where = [...base];
   const args = [...baseArgs];

@@ -41,6 +41,7 @@ const COLUMNS: [string, (r: ReportRow) => unknown][] = [
   ["Tarikh", (r) => r.created_at.slice(0, 10)],
   ["Masa", (r) => r.created_at.slice(11, 16)],
   ["Jenis", (r) => KIND[r.kind]],
+  ["Status", (r) => (r.void_at ? `Batal ${r.void_at.slice(0, 16)} oleh ${r.void_by ?? ""}: ${r.void_reason ?? ""}` : "Sah")],
   ["Syarikat", (r) => r.company],
   ["Negeri", (r) => r.state],
   ["Cawangan", (r) => r.branch],

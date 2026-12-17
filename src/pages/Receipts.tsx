@@ -1,5 +1,5 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { useEffect, useRef, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { api, type Visit, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
 import type { Role } from "../../shared/roles";
 import { count, dateOf, grams, rm, rmSen } from "../format";
@@ -141,7 +141,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     load(query.trim());
   }
 
-  const pending = (r: ReceiptRow) => !r.sent_customer_at || (agentOn && !!r.agent && !r.sent_agent_at);
+  const pending = (r: ReceiptRow) => !r.void_at && (!r.sent_customer_at || (agentOn && !!r.agent && !r.sent_agent_at));
   const waiting = (list ?? []).filter(pending).length;
   const rows = (list ?? []).filter((r) => !unsent || pending(r));
 
@@ -197,6 +197,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                 <tr key={r.id} onClick={() => setViewId(r.id)}>
                   <td>
                     <b className="mono nowrap">{r.number}</b>
+                    {r.void_at && <span className="pill bad">BATAL</span>}
                     <small className="sub">
                       {r.created_at.slice(0, 16)} · {r.kind === "pajak" ? "Tebus pajak" : "Belian"}
                     </small>
@@ -236,6 +237,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
           canSend={canSend}
           role={me.user.role}
           onClose={() => setViewId(null)}
+          onVoid={() => setList((l) => l && l.map((r) => (r.id === viewId ? { ...r, void_at: "now" } : r)))}
           onSent={(to) => setList((l) => l && l.map((r) => (r.id === viewId ? { ...r, [to === "customer" ? "sent_customer_at" : "sent_agent_at"]: "now" } : r)))}
         />
       )}
@@ -460,13 +462,62 @@ function CustomerHistory({ history, role }: { history?: Visit[]; role: Role }) {
   );
 }
 
-function ReceiptSheet({ id, canSend, role, onClose, onSent }: { id: number; canSend: boolean; role: Role; onClose: () => void; onSent: (to: "customer" | "agent") => void }) {
+const VOID_DAYS = 7;
+
+const canVoid = (role: Role, r: ReceiptDetail) =>
+  !r.void_at && (role === "owner" || role === "hq" || ((role === "manager" || role === "partner") && Date.now() - Date.parse(`${r.created_at.replace(" ", "T")}+08:00`) < VOID_DAYS * 864e5));
+
+function VoidForm({ id, onDone }: { id: number; onDone: () => void }) {
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!confirm("Batalkan resit ini? Komisen agent akan ditolak. Tindakan ini tidak boleh diundur.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api(`/receipts/${id}/void`, { body: { reason } });
+      onDone();
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <details className="play no-print">
+      <summary>
+        <Icon name="close" size={18} /> Batal resit
+      </summary>
+      <form className="void-form" onSubmit={submit}>
+        <p className="muted">Resit tidak dipadam. Ia ditanda BATAL, dan komisen agent serta perekrut ditolak daripada baki mereka.</p>
+        <Field label="Sebab batal" value={reason} onChange={setReason} placeholder="Contoh: salah isi berat" />
+        {error && <p className="alert">{error}</p>}
+        <button className="btn danger" disabled={busy || reason.trim().length < 3}>
+          {busy ? "Sila tunggu…" : "Batalkan resit"}
+        </button>
+      </form>
+    </details>
+  );
+}
+
+function ReceiptSheet({ id, canSend, role, onClose, onSent, onVoid }: { id: number; canSend: boolean; role: Role; onClose: () => void; onSent: (to: "customer" | "agent") => void; onVoid: () => void }) {
   const agentOn = useFeature("agent");
+  const toast = useToast();
   const [r, setR] = useState<ReceiptDetail | null>(null);
 
   useEffect(() => {
     api<ReceiptDetail>(`/receipts/${id}`).then(setR);
   }, [id]);
+
+  async function voided() {
+    setR(await api<ReceiptDetail>(`/receipts/${id}`));
+    onVoid();
+    toast("Resit dibatalkan");
+  }
 
   async function sent(to: "customer" | "agent") {
     await api(`/receipts/${id}/sent`, { body: { to } });
@@ -480,13 +531,18 @@ function ReceiptSheet({ id, canSend, role, onClose, onSent }: { id: number; canS
         <Skeleton />
       ) : (
         <>
+          {r.void_at && (
+            <p className="alert no-print">
+              Resit ini telah dibatalkan{r.void_by ? ` oleh ${r.void_by}` : ""}. Sebab: {r.void_reason}
+            </p>
+          )}
           <div className="send no-print">
-            {canSend && (
+            {canSend && !r.void_at && (
               <a className="btn wa" href={waLink(r, "customer")} target="_blank" rel="noopener" onClick={() => sent("customer")}>
                 <Icon name="send" size={18} /> {r.sent_customer_at ? "Hantar semula ke customer" : "Hantar ke customer"}
               </a>
             )}
-            {canSend && agentOn && r.agent_phone && (
+            {canSend && !r.void_at && agentOn && r.agent_phone && (
               <a className="btn wa" href={waLink(r, "agent")} target="_blank" rel="noopener" onClick={() => sent("agent")}>
                 <Icon name="send" size={18} /> {r.sent_agent_at ? "Hantar semula ke agent" : `Hantar ke agent (${r.agent})`}
               </a>
@@ -495,7 +551,7 @@ function ReceiptSheet({ id, canSend, role, onClose, onSent }: { id: number; canS
               <Icon name="print" size={18} /> Cetak / PDF
             </button>
           </div>
-          {canSend && (
+          {canSend && !r.void_at && (
             <p className="send-state no-print">
               <span className={r.sent_customer_at ? "pill ok" : "pill warn"}>Customer: {r.sent_customer_at ? "sudah hantar" : "belum hantar"}</span>
               {agentOn && r.agent_phone && <span className={r.sent_agent_at ? "pill ok" : "pill warn"}>Agent: {r.sent_agent_at ? "sudah hantar" : "belum hantar"}</span>}
@@ -518,6 +574,7 @@ function ReceiptSheet({ id, canSend, role, onClose, onSent }: { id: number; canS
             </details>
           )}
           <CustomerHistory history={r.history} role={role} />
+          {canVoid(role, r) && <VoidForm id={r.id} onDone={voided} />}
           <ReceiptView r={r} media={(kind) => fileUrl(kind === "logo" ? r.logo_key : r[`${kind}_key`])} />
         </>
       )}

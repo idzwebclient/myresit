@@ -6,7 +6,7 @@ import * as check from "./check";
 const wallet = new Hono<App>();
 
 const BALANCE = `(SELECT COALESCE(SUM(CASE WHEN agent_id = :me THEN commission_sen ELSE 0 END), 0) + COALESCE(SUM(CASE WHEN recruiter_id = :me THEN override_sen ELSE 0 END), 0)
-   FROM receipts WHERE agent_id = :me OR recruiter_id = :me)
+   FROM receipts WHERE (agent_id = :me OR recruiter_id = :me) AND void_at IS NULL)
  - (SELECT COALESCE(SUM(amount_sen), 0) FROM withdrawals WHERE agent_id = :me AND status <> 'rejected')`;
 
 const balanceSql = (me: number) => BALANCE.replaceAll(":me", String(me));
@@ -23,7 +23,7 @@ wallet.get("/", async (c) => {
          COALESCE(SUM(CASE WHEN agent_id = ?1 THEN commission_sen END), 0) AS own,
          COALESCE(SUM(CASE WHEN recruiter_id = ?1 THEN override_sen END), 0) AS team,
          COALESCE(SUM(CASE WHEN recruiter_id = ?1 THEN gold_g + silver_g END), 0) AS team_g
-       FROM receipts WHERE agent_id = ?1 OR recruiter_id = ?1`,
+       FROM receipts WHERE (agent_id = ?1 OR recruiter_id = ?1) AND void_at IS NULL`,
     ).bind(me),
     c.env.DB.prepare(
       `SELECT COALESCE(SUM(CASE WHEN status = 'paid' THEN amount_sen END), 0) AS paid,
@@ -37,7 +37,7 @@ wallet.get("/", async (c) => {
     c.env.DB.prepare(
       `SELECT u.id, u.name, u.phone, COUNT(r.id) AS count,
          COALESCE(SUM(r.gold_g + r.silver_g), 0) AS grams, COALESCE(SUM(r.override_sen), 0) AS earned
-       FROM users u LEFT JOIN receipts r ON r.agent_id = u.id AND r.recruiter_id = u.recruited_by
+       FROM users u LEFT JOIN receipts r ON r.agent_id = u.id AND r.recruiter_id = u.recruited_by AND r.void_at IS NULL
        WHERE u.recruited_by = ? AND u.role = 'agent' GROUP BY u.id ORDER BY earned DESC, u.name`,
     ).bind(me),
   ]);

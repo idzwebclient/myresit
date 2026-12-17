@@ -57,6 +57,7 @@ reports.get("/receipts", async (c) => {
          r.cash_sen, r.transfer_sen, r.bank_name, r.bank_account, r.bank_holder, r.institution, r.commission_sen, r.override_sen,
          r.item_key, r.ic_key, r.video_key, r.still_key, r.transfer_key, r.note, r.token, r.sent_customer_at, r.sent_agent_at,
          datetime(r.created_at, '+8 hours') AS created_at,
+         datetime(r.void_at, '+8 hours') AS void_at, r.void_reason, v.name AS void_by,
          co.name AS company, co.code AS company_code, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state, p.name AS partner,
          s.name AS staff, s.code AS staff_code, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
@@ -69,6 +70,7 @@ reports.get("/receipts", async (c) => {
        JOIN customers cu ON cu.id = r.customer_id
        LEFT JOIN users a ON a.id = r.agent_id
        LEFT JOIN users rc ON rc.id = r.recruiter_id
+       LEFT JOIN users v ON v.id = r.void_by
        WHERE ${where}
        ORDER BY r.created_at`,
     )

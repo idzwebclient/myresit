@@ -12,6 +12,7 @@ const receipts = new Hono<App>();
 const METALS = ["emas", "perak"] as const;
 const OTHER = "Lain-lain";
 const MAKERS = ["partner", "manager", "staff"];
+const VOID_DAYS = 7;
 const sen = (value: unknown) => Math.round(Number(value) * 100);
 
 receipts.get("/branches", async (c) => {
@@ -30,8 +31,8 @@ receipts.get("/customer", async (c) => {
   const [seen, seenArgs] = repeatScope(c.get("user"));
   const customer = await c.env.DB.prepare(
     `SELECT cu.name, cu.ic_no, cu.address, a.name AS agent_name,
-       (SELECT COUNT(*) FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.customer_id = cu.id AND ${seen}) AS visits,
-       (SELECT date(MAX(r.created_at), '+8 hours') FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.customer_id = cu.id AND ${seen}) AS last_visit
+       (SELECT COUNT(*) FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.customer_id = cu.id AND r.void_at IS NULL AND ${seen}) AS visits,
+       (SELECT date(MAX(r.created_at), '+8 hours') FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.customer_id = cu.id AND r.void_at IS NULL AND ${seen}) AS last_visit
      FROM customers cu JOIN companies co ON co.id = cu.company_id
      LEFT JOIN users a ON a.id = cu.agent_id AND a.active = 1 AND ${hasSql("agent")}
      WHERE cu.company_id = ? AND cu.phone = ?`,
@@ -51,9 +52,9 @@ receipts.get("/", async (c) => {
   const search = term ? "AND (r.number LIKE ? OR r.customer_name LIKE ? OR cu.phone LIKE ?)" : "";
   const { results } = await c.env.DB.prepare(
     `SELECT r.id, r.number, r.kind, r.paid_sen, r.gold_g, r.silver_g, datetime(r.created_at, '+8 hours') AS created_at,
-       r.sent_customer_at, r.sent_agent_at,
+       r.sent_customer_at, r.sent_agent_at, r.void_at,
        r.customer_name AS customer, cu.phone, b.name AS branch, s.name AS staff, a.name AS agent,
-       (SELECT COUNT(*) FROM receipts r2 JOIN branches b2 ON b2.id = r2.branch_id WHERE r2.customer_id = r.customer_id AND ${seen}) AS visits
+       (SELECT COUNT(*) FROM receipts r2 JOIN branches b2 ON b2.id = r2.branch_id WHERE r2.customer_id = r.customer_id AND r2.void_at IS NULL AND ${seen}) AS visits
      FROM receipts r
      JOIN branches b ON b.id = r.branch_id
      JOIN customers cu ON cu.id = r.customer_id
@@ -201,6 +202,7 @@ export async function receiptDetail(db: D1Database, where: string, ...args: unkn
          r.cash_sen, r.transfer_sen, r.bank_name, r.bank_account, r.bank_holder, r.institution, r.commission_sen,
          r.item_key, r.ic_key, r.video_key, r.still_key, r.transfer_key, r.note, r.token, r.sent_customer_at, r.sent_agent_at,
          datetime(r.created_at, '+8 hours') AS created_at,
+         datetime(r.void_at, '+8 hours') AS void_at, r.void_reason, v.name AS void_by,
          co.name AS company, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state,
          s.name AS staff, s.code AS staff_code, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
@@ -212,6 +214,7 @@ export async function receiptDetail(db: D1Database, where: string, ...args: unkn
        JOIN users s ON s.id = r.staff_id
        JOIN customers cu ON cu.id = r.customer_id
        LEFT JOIN users a ON a.id = r.agent_id
+       LEFT JOIN users v ON v.id = r.void_by
        WHERE ${where}`,
     )
     .bind(...args)
@@ -230,12 +233,39 @@ receipts.get("/:id", async (c) => {
   const { results: history } = await c.env.DB.prepare(
     `SELECT b.name AS branch, b.state, COUNT(*) AS count, date(MAX(r.created_at), '+8 hours') AS last_visit
      FROM receipts r JOIN branches b ON b.id = r.branch_id
-     WHERE r.customer_id = (SELECT customer_id FROM receipts WHERE id = ?) AND ${seen}
+     WHERE r.customer_id = (SELECT customer_id FROM receipts WHERE id = ?) AND r.void_at IS NULL AND ${seen}
      GROUP BY b.id ORDER BY last_visit DESC`,
   )
     .bind(receipt.id, ...seenArgs)
     .all();
   return c.json({ ...receipt, history });
+});
+
+receipts.post("/:id/void", async (c) => {
+  const user = c.get("user");
+  const body = await check.body(c);
+  const reason = check.text(body, "reason", "Sebab batal", 200);
+  const id = Number(c.req.param("id"));
+  const scope: Record<string, [string, unknown[]]> = {
+    owner: ["1 = 1", []],
+    hq: ["r.company_id = ?", [user.company_id]],
+    partner: [`b.partner_id = ? AND r.created_at > datetime('now', '-${VOID_DAYS} days')`, [user.id]],
+    manager: [`r.branch_id = ? AND r.created_at > datetime('now', '-${VOID_DAYS} days')`, [user.branch_id]],
+  };
+  const rule = scope[user.role];
+  if (!rule) fail(403, "Peranan anda tidak boleh batal resit");
+  const row = await c.env.DB.prepare(
+    `UPDATE receipts SET void_at = datetime('now'), void_by = ?, void_reason = ?
+     WHERE void_at IS NULL AND id IN (SELECT r.id FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.id = ? AND ${rule[0]}) RETURNING id`,
+  )
+    .bind(user.id, reason, id, ...rule[1])
+    .first();
+  if (!row) {
+    const known = await c.env.DB.prepare("SELECT void_at FROM receipts WHERE id = ? AND (? = 'owner' OR company_id = ?)").bind(id, user.role, user.company_id).first<{ void_at: string | null }>();
+    if (known?.void_at) fail(409, "Resit ini sudah dibatalkan");
+    fail(403, `Resit ini tidak boleh dibatalkan oleh anda. Manager dan partner hanya boleh batal dalam ${VOID_DAYS} hari; selepas itu minta HQ.`);
+  }
+  return c.json({ ok: true });
 });
 
 receipts.post("/:id/sent", async (c) => {

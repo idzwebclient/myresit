@@ -82,6 +82,7 @@ export type ReceiptRow = {
   agent: string | null;
   sent_customer_at: string | null;
   sent_agent_at: string | null;
+  void_at: string | null;
   visits: number;
 };
 
@@ -112,6 +113,9 @@ export type ReceiptDetail = {
   sent_customer_at: string | null;
   sent_agent_at: string | null;
   created_at: string;
+  void_at: string | null;
+  void_reason: string | null;
+  void_by: string | null;
   company: string;
   ssm: string;
   company_address: string;

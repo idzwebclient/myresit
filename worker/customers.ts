@@ -17,7 +17,7 @@ customers.get("/", async (c) => {
     `SELECT cu.id, cu.phone, cu.name, datetime(cu.created_at, '+8 hours') AS created_at,
        COUNT(r.id) AS receipts, COALESCE(SUM(r.gold_g + r.silver_g), 0) AS grams,
        COALESCE(SUM(r.commission_sen), 0) AS commission, datetime(MAX(r.created_at), '+8 hours') AS last_visit
-     FROM customers cu LEFT JOIN receipts r ON r.customer_id = cu.id
+     FROM customers cu LEFT JOIN receipts r ON r.customer_id = cu.id AND r.void_at IS NULL
      WHERE cu.company_id = ? AND cu.agent_id = ? AND (cu.phone LIKE ? OR cu.name LIKE ?)
      GROUP BY cu.id ORDER BY cu.created_at DESC LIMIT 500`,
   )

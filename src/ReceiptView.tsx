@@ -35,6 +35,16 @@ export default function ReceiptView({ r, media }: { r: ReceiptDetail; media: (ki
   return (
     <div className="a4-wrap" ref={page.ref} style={{ height: PAGE_H * scale }}>
       <article className="doc" style={{ transform: `scale(${scale})` }}>
+        {r.void_at && (
+          <div className="doc-void" role="note">
+            <b>BATAL</b>
+            <small>
+              {dateOf(r.void_at)} {timeOf(r.void_at)}
+              {r.void_by && ` · ${r.void_by}`}
+            </small>
+            <small>{r.void_reason}</small>
+          </div>
+        )}
         <header className="doc-top">
           <div className="doc-brand">
             {r.logo_key ? <img src={media("logo")!} alt={r.company} /> : <span className="mark"><Icon name="gem" size={26} /></span>}
