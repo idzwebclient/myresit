@@ -12,19 +12,26 @@ const METALS = [
 
 type Row = { percent: string; adjust: string };
 
-function Unit({ label, unit, value, onChange, onSave }: { label: string; unit: string; value: string; onChange: (v: string) => void; onSave: () => void }) {
+function Unit({ label, unit, value, onChange, changed }: { label: string; unit: string; value: string; onChange: (v: string) => void; changed?: boolean }) {
   return (
-    <label className="unit">
-      <input
-        aria-label={label}
-        inputMode="decimal"
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        onBlur={onSave}
-        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-      />
+    <label className={changed ? "unit changed" : "unit"}>
+      <input aria-label={label} inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value)} />
       <span>{unit}</span>
     </label>
+  );
+}
+
+function SaveBar({ count, busy, onCancel, onSave }: { count: number; busy: boolean; onCancel: () => void; onSave: () => void }) {
+  return (
+    <div className={count ? "save-bar on" : "save-bar"}>
+      <span>{count ? `${count} perubahan belum disimpan` : "Tiada perubahan"}</span>
+      <button type="button" className="btn ghost" disabled={!count || busy} onClick={onCancel}>
+        Batal
+      </button>
+      <button type="button" className="btn primary" disabled={!count || busy} onClick={onSave}>
+        <Icon name="check" size={18} /> {busy ? "Menyimpan…" : "Simpan"}
+      </button>
+    </div>
   );
 }
 
@@ -35,6 +42,7 @@ export default function Settings({ company }: { company: number }) {
   const [upah, setUpah] = useState("");
   const [rates, setRates] = useState({ rate_gold: "", rate_silver: "" });
   const [draft, setDraft] = useState({ emas: "", perak: "" });
+  const [removed, setRemoved] = useState<number[]>([]);
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
@@ -44,6 +52,7 @@ export default function Settings({ company }: { company: number }) {
     setEdit(Object.fromEntries(next.purities.map((p) => [p.id, { percent: String(p.percent), adjust: String(p.adjust_sen / 100) }])));
     setUpah(String(next.gold_upah_sen / 100));
     setRates({ rate_gold: String(next.rate_gold / 100), rate_silver: String(next.rate_silver / 100) });
+    setRemoved([]);
     api<Prices>("/settings/prices").then(setPrices, () => setPrices(null));
   }
 
@@ -66,20 +75,39 @@ export default function Settings({ company }: { company: number }) {
 
   const sen = (v: string) => Math.round(Number(v) * 100);
 
-  const savePurity = (p: Purity) => {
-    const row = edit[p.id];
-    if (Number(row.percent) === p.percent && sen(row.adjust) === p.adjust_sen) return;
-    run(() => api(`/settings/purities/${p.id}`, { method: "PATCH", body: row }), `${p.name} disimpan`);
+  const rowChanged = (p: Purity) => !!edit[p.id] && (Number(edit[p.id].percent) !== p.percent || sen(edit[p.id].adjust) !== p.adjust_sen);
+  const upahChanged = !!data && sen(upah) !== data.gold_upah_sen;
+  const ratesChanged = !!data && (sen(rates.rate_gold) !== data.rate_gold || sen(rates.rate_silver) !== data.rate_silver);
+  const metalChanges = (metal: "emas" | "perak") => {
+    const list = data?.purities.filter((p) => p.metal === metal) ?? [];
+    return list.filter((p) => removed.includes(p.id) || rowChanged(p)).length + (metal === "emas" && upahChanged ? 1 : 0);
+  };
+  const anyChange = metalChanges("emas") + metalChanges("perak") > 0 || ratesChanged;
+
+  useEffect(() => {
+    if (!anyChange) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    addEventListener("beforeunload", warn);
+    return () => removeEventListener("beforeunload", warn);
+  }, [anyChange]);
+
+  const saveMetal = (metal: "emas" | "perak", label: string) =>
+    run(async () => {
+      for (const p of data!.purities.filter((x) => x.metal === metal)) {
+        if (removed.includes(p.id)) await api(`/settings/purities/${p.id}`, { method: "DELETE" });
+        else if (rowChanged(p)) await api(`/settings/purities/${p.id}`, { method: "PATCH", body: edit[p.id] });
+      }
+      if (metal === "emas" && upahChanged) await api("/settings/upah", { method: "PATCH", body: { upah } });
+    }, `Tetapan ${label.toLowerCase()} disimpan`);
+
+  const resetMetal = (metal: "emas" | "perak") => {
+    const list = data!.purities.filter((p) => p.metal === metal);
+    setEdit((x) => ({ ...x, ...Object.fromEntries(list.map((p) => [p.id, { percent: String(p.percent), adjust: String(p.adjust_sen / 100) }])) }));
+    setRemoved((r) => r.filter((id) => !list.some((p) => p.id === id)));
+    if (metal === "emas") setUpah(String(data!.gold_upah_sen / 100));
   };
 
-  const saveUpah = () => {
-    if (data && sen(upah) !== data.gold_upah_sen) run(() => api("/settings/upah", { method: "PATCH", body: { upah } }), "Upah disimpan");
-  };
-
-  const saveRates = () => {
-    if (data && (sen(rates.rate_gold) !== data.rate_gold || sen(rates.rate_silver) !== data.rate_silver))
-      run(() => api("/settings/rates", { method: "PATCH", body: rates }), "Komisen disimpan");
-  };
+  const saveRates = () => run(() => api("/settings/rates", { method: "PATCH", body: rates }), "Komisen disimpan");
 
   const add = (metal: "emas" | "perak") =>
     run(async () => {
@@ -87,7 +115,7 @@ export default function Settings({ company }: { company: number }) {
       setDraft((d) => ({ ...d, [metal]: "" }));
     }, `Mutu ${draft[metal]} ditambah`);
 
-  const remove = (p: Purity) => run(() => api(`/settings/purities/${p.id}`, { method: "DELETE" }), `Mutu ${p.name} dibuang`);
+  const toggleRemove = (p: Purity) => setRemoved((r) => (r.includes(p.id) ? r.filter((id) => id !== p.id) : [...r, p.id]));
 
   const priceOf = (p: Purity) => {
     const row = edit[p.id];
@@ -101,7 +129,7 @@ export default function Settings({ company }: { company: number }) {
 
   return (
     <section>
-      <PageHead title="Tetapan" subtitle="Harga belian, senarai mutu dan komisen agent · disimpan automatik" />
+      <PageHead title="Tetapan" subtitle="Harga belian, senarai mutu dan komisen agent" />
 
       <div className="metals market">
         <div className="metal">
@@ -145,7 +173,7 @@ export default function Settings({ company }: { company: number }) {
                   {metal === "emas" && (
                     <div className="set-upah">
                       <small>Upah</small>
-                      <Unit label="Upah RM setahil" unit="RM / tael" value={upah} onChange={setUpah} onSave={saveUpah} />
+                      <Unit label="Upah RM setahil" unit="RM / tael" value={upah} onChange={setUpah} changed={upahChanged} />
                     </div>
                   )}
                 </div>
@@ -163,21 +191,22 @@ export default function Settings({ company }: { company: number }) {
                     <tbody>
                       {list.map((p) => {
                         const price = priceOf(p);
+                        const gone = removed.includes(p.id);
                         return (
-                          <tr key={p.id} className="static">
+                          <tr key={p.id} className={gone ? "static removed" : "static"}>
                             <td>
                               <b>{p.name}</b>
                             </td>
                             <td data-label="% mutu">
-                              <Unit label={`Peratus ${p.name}`} unit="%" value={edit[p.id]?.percent ?? ""} onChange={(v) => change(p.id, "percent", v)} onSave={() => savePurity(p)} />
+                              <Unit label={`Peratus ${p.name}`} unit="%" value={edit[p.id]?.percent ?? ""} onChange={(v) => change(p.id, "percent", v)} changed={Number(edit[p.id]?.percent) !== p.percent} />
                             </td>
                             <td data-label="Pelarasan ±">
-                              <Unit label={`Pelarasan ${p.name}`} unit="RM" value={edit[p.id]?.adjust ?? ""} onChange={(v) => change(p.id, "adjust", v)} onSave={() => savePurity(p)} />
+                              <Unit label={`Pelarasan ${p.name}`} unit="RM" value={edit[p.id]?.adjust ?? ""} onChange={(v) => change(p.id, "adjust", v)} changed={sen(edit[p.id]?.adjust ?? "0") !== p.adjust_sen} />
                             </td>
-                            <td className="r">{price === null ? <span className="muted">Tidak dipapar</span> : <b>{rmSen(price)}</b>}</td>
+                            <td className="r">{gone ? <span className="pill bad">Akan dibuang</span> : price === null ? <span className="muted">Tidak dipapar</span> : <b>{rmSen(price)}</b>}</td>
                             <td className="end">
-                              <button type="button" className="icon-btn" aria-label={`Buang ${p.name}`} disabled={busy} onClick={() => remove(p)}>
-                                <Icon name="close" size={16} />
+                              <button type="button" className="icon-btn" aria-label={gone ? `Batal buang ${p.name}` : `Buang ${p.name}`} disabled={busy} onClick={() => toggleRemove(p)}>
+                                <Icon name={gone ? "check" : "close"} size={16} />
                               </button>
                             </td>
                           </tr>
@@ -198,6 +227,7 @@ export default function Settings({ company }: { company: number }) {
                     <Icon name="plus" size={18} /> Tambah
                   </button>
                 </form>
+                <SaveBar count={metalChanges(metal)} busy={busy} onCancel={() => resetMetal(metal)} onSave={() => saveMetal(metal, label)} />
               </div>
             );
           })}
@@ -212,13 +242,19 @@ export default function Settings({ company }: { company: number }) {
             <div className="set-rates">
               <div>
                 <small>Emas</small>
-                <Unit label="Komisen emas" unit="RM / g" value={rates.rate_gold} onChange={(v) => setRates((r) => ({ ...r, rate_gold: v }))} onSave={saveRates} />
+                <Unit label="Komisen emas" unit="RM / g" value={rates.rate_gold} onChange={(v) => setRates((r) => ({ ...r, rate_gold: v }))} changed={sen(rates.rate_gold) !== data.rate_gold} />
               </div>
               <div>
                 <small>Perak</small>
-                <Unit label="Komisen perak" unit="RM / g" value={rates.rate_silver} onChange={(v) => setRates((r) => ({ ...r, rate_silver: v }))} onSave={saveRates} />
+                <Unit label="Komisen perak" unit="RM / g" value={rates.rate_silver} onChange={(v) => setRates((r) => ({ ...r, rate_silver: v }))} changed={sen(rates.rate_silver) !== data.rate_silver} />
               </div>
             </div>
+            <SaveBar
+              count={ratesChanged ? 1 : 0}
+              busy={busy}
+              onCancel={() => setRates({ rate_gold: String(data.rate_gold / 100), rate_silver: String(data.rate_silver / 100) })}
+              onSave={saveRates}
+            />
           </div>
         </div>
       )}

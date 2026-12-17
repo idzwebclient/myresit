@@ -2880,3 +2880,77 @@ a.btn {
     white-space: nowrap;
   }
 }
+
+.save-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line-2);
+  background: var(--surface-2);
+}
+
+.save-bar span {
+  flex: 1;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.save-bar.on {
+  background: var(--gold-soft);
+}
+
+.save-bar.on span {
+  font-weight: 600;
+  color: var(--gold-ink);
+}
+
+.unit.changed {
+  border-color: var(--gold);
+  background: #fffdf5;
+}
+
+.set-table tr.removed td:not(.end):not(:nth-child(4)) {
+  opacity: 0.4;
+  text-decoration: line-through;
+}
+
+@media (max-width: 599px) {
+  .save-bar {
+    flex-wrap: wrap;
+    padding: 12px 16px;
+  }
+
+  .save-bar span {
+    flex: 1 1 100%;
+  }
+
+  .save-bar .btn {
+    flex: 1;
+  }
+}
+
+.reset {
+  display: grid;
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 20px;
+  border-top: 1px solid var(--line);
+}
+
+.reset h3 {
+  font-size: 1rem;
+}
+
+.reset p {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.reset .field {
+  margin: 0;
+}
+
+.reset .btn {
+  justify-self: start;
+}

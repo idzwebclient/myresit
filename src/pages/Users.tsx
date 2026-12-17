@@ -5,6 +5,12 @@ import { api, type Branch, fileUrl, type Me, type Person } from "../api";
 import { Icon } from "../icons";
 import { Avatar, Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast } from "../ui";
 
+const RESETS: Partial<Record<Role, Role[]>> = {
+  owner: ["hq"],
+  hq: ["partner", "manager", "staff", "agent"],
+  partner: ["manager", "staff", "agent"],
+};
+
 const EMPTY = { name: "", ic_no: "", phone: "", photo_key: "", ic_key: "", role: "", state: "", branch_id: "", recruited_by: "", password: "" };
 
 export default function Users({ me, company }: { me: Me; company: number }) {
@@ -14,6 +20,8 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   const [view, setView] = useState<Person | null>(null);
   const [form, setForm] = useState(EMPTY);
   const [query, setQuery] = useState("");
+  const [reset, setReset] = useState("");
+  const [resetBusy, setResetBusy] = useState(false);
   const [filter, setFilter] = useState<Role | "">("");
   const toast = useToast();
   const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
@@ -30,6 +38,20 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   const present = [...new Set(people.map((p) => p.role))];
   const q = query.trim().toLowerCase();
   const shown = people.filter((p) => (!filter || p.role === filter) && (!q || `${p.name} ${p.phone} ${p.ic_no}`.toLowerCase().includes(q)));
+
+  async function resetPassword() {
+    if (!view) return;
+    setResetBusy(true);
+    try {
+      await api(`/users/${view.id}/password`, { method: "PATCH", body: { password: reset } });
+      toast(`Kata laluan ${view.name} ditukar. Beritahu kata laluan baru kepadanya.`);
+      setReset("");
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setResetBusy(false);
+    }
+  }
 
   const load = () => api<Person[]>(`/users?company=${company}`).then(setList);
 
@@ -136,7 +158,14 @@ export default function Users({ me, company }: { me: Me; company: number }) {
       )}
 
       {view && (
-        <Drawer title={view.name} subtitle={ROLE_LABEL[view.role]} onClose={() => setView(null)}>
+        <Drawer
+          title={view.name}
+          subtitle={ROLE_LABEL[view.role]}
+          onClose={() => {
+            setView(null);
+            setReset("");
+          }}
+        >
           <dl className="facts">
             <dt>No. IC</dt>
             <dd className="mono">{view.ic_no}</dd>
@@ -165,6 +194,16 @@ export default function Users({ me, company }: { me: Me; company: number }) {
               </figure>
             )}
           </div>
+          {RESETS[actor]?.includes(view.role) && (
+            <div className="reset">
+              <h3>Tukar kata laluan</h3>
+              <p className="muted">Guna bila {view.name} lupa kata laluan. Dia akan dilog keluar dan perlu log masuk dengan kata laluan baru.</p>
+              <Field label="Kata laluan baru" type="password" value={reset} onChange={setReset} autoComplete="new-password" hint="Sekurang-kurangnya 8 aksara" />
+              <button type="button" className="btn primary" disabled={reset.length < 8 || resetBusy} onClick={resetPassword}>
+                <Icon name="key" size={18} /> {resetBusy ? "Menyimpan…" : "Simpan kata laluan"}
+              </button>
+            </div>
+          )}
         </Drawer>
       )}
 

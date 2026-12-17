@@ -88,4 +88,34 @@ users.post("/", async (c) => {
   return c.json(row);
 });
 
+const RESETS: Record<string, string[]> = {
+  owner: ["hq"],
+  hq: ["partner", "manager", "staff", "agent"],
+  partner: ["manager", "staff", "agent"],
+};
+
+users.patch("/:id/password", async (c) => {
+  const actor = c.get("user");
+  const allowed = RESETS[actor.role];
+  if (!allowed) fail(403, "Anda tidak boleh tukar kata laluan orang lain");
+  const body = await check.body(c);
+  const next = check.password(body);
+  const target = await c.env.DB.prepare(
+    `SELECT u.id, u.role, u.company_id, u.state, b.partner_id FROM users u LEFT JOIN branches b ON b.id = u.branch_id WHERE u.id = ?`,
+  )
+    .bind(Number(c.req.param("id")))
+    .first<{ id: number; role: string; company_id: number | null; state: string | null; partner_id: number | null }>();
+  if (!target || !allowed.includes(target.role)) fail(403, "Anda tidak boleh tukar kata laluan pengguna ini");
+  if (actor.role !== "owner" && target.company_id !== actor.company_id) fail(403, "Anda tidak boleh tukar kata laluan pengguna ini");
+  if (actor.role === "partner") {
+    const mine = target.role === "agent" ? target.state === actor.state : target.partner_id === actor.id;
+    if (!mine) fail(403, "Pengguna ini bukan di bawah anda");
+  }
+  await c.env.DB.batch([
+    c.env.DB.prepare("UPDATE users SET password_hash = ? WHERE id = ?").bind(await hashPassword(next), target.id),
+    c.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id),
+  ]);
+  return c.json({ ok: true });
+});
+
 export default users;
