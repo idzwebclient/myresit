@@ -45,6 +45,22 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
     }
   }
 
+  const demo = list.filter((co) => co.demo);
+
+  async function clearDemo() {
+    if (!confirm(`Buang ${demo.length} syarikat dummy berserta semua pengguna, cawangan, customer, resit, tuntutan dan gambarnya? Tindakan ini tidak boleh diundur.`)) return;
+    setBusy(true);
+    try {
+      await api("/companies/demo", { method: "DELETE" });
+      toast("Data dummy dibuang");
+      reload();
+    } catch (e) {
+      toast((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   const changed =
     !!edit &&
     (draft.name !== edit.name || draft.ssm !== (edit.ssm ?? "") || draft.address !== (edit.address ?? "") || draft.phone !== (edit.phone ?? "") || draft.logo_key !== (edit.logo_key ?? "") || draft.active !== !!edit.active || !same(draft.features, edit.features));
@@ -63,6 +79,16 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
         }
       />
 
+      {owner && demo.length > 0 && (
+        <div className="card notice">
+          <b>Data dummy untuk ujian</b>
+          <p className="muted">{demo.length} syarikat dummy sedang ada dalam sistem. Buang semuanya sebelum mula guna sebenar. Akaun owner dan syarikat sebenar tidak disentuh.</p>
+          <button type="button" className="btn danger" disabled={busy} onClick={clearDemo}>
+            {busy ? "Membuang…" : "Buang data dummy"}
+          </button>
+        </div>
+      )}
+
       {!list.length ? (
         <div className="card">
           <Empty icon="building" title="Belum ada syarikat" text="Setiap syarikat ada logo, SSM dan kod resit sendiri." />
@@ -77,6 +103,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
                   <h3>{co.name}</h3>
                   <p className="muted">{co.address || "Tiada alamat"}</p>
                 </div>
+                {co.demo ? <span className="pill">Dummy</span> : null}
                 <span className={co.active ? "pill ok" : "pill bad"}>{co.active ? "Aktif" : "Digantung"}</span>
               </header>
               <dl className="mini">

@@ -94,7 +94,7 @@ function Shell() {
     const list = await api<Company[]>("/companies");
     setCompanies(list);
     const saved = Number(localStorage.getItem(PICKED));
-    setCompany((current) => current ?? signedIn.user.company_id ?? list.find((c) => c.id === saved)?.id ?? list[0]?.id ?? null);
+    setCompany((current) => list.find((c) => c.id === current)?.id ?? signedIn.user.company_id ?? list.find((c) => c.id === saved)?.id ?? list[0]?.id ?? null);
   }
 
   useEffect(() => {

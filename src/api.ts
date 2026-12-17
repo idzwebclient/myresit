@@ -10,7 +10,7 @@ export type Me = {
   branch: { id: number; name: string; code: string } | null;
 };
 
-export type Company = { id: number; name: string; code: string; ssm: string; address: string; phone: string; logo_key: string | null; active: number; features: Feature[] };
+export type Company = { id: number; name: string; code: string; ssm: string; address: string; phone: string; logo_key: string | null; active: number; features: Feature[]; demo: number };
 
 export type Branch = {
   id: number;
