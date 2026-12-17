@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type CSSProperties, useEffect, useState } from "react";
 import { CREATES, ROLE_LABEL } from "../../shared/roles";
-import { api, type Me, type Stats } from "../api";
+import { api, peek, type Me, type Stats } from "../api";
 import type { Page } from "../App";
 import { addDays, count, grams, rm, today } from "../format";
 import { Icon } from "../icons";
@@ -41,9 +41,10 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
   const [state, setState] = useState("");
   const [branch, setBranch] = useState("");
   const [staff, setStaff] = useState("");
-  const [data, setData] = useState<Stats | null>(null);
   const [tab, setTab] = useState<Breakdown>(role === "owner" || role === "hq" ? "states" : role === "partner" ? "branches" : "staff");
   const { from, to } = range(period, custom);
+  const statsUrl = `/stats?${new URLSearchParams({ company: String(company), from, to, state, branch, staff })}`;
+  const [data, setData] = useState<Stats | null>(() => peek<Stats>(statsUrl) ?? null);
 
   function pickState(value: string) {
     setState(value);
@@ -57,10 +58,9 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
   }
 
   useEffect(() => {
-    setData(null);
-    const params = new URLSearchParams({ company: String(company), from, to, state, branch, staff });
-    api<Stats>(`/stats?${params}`).then(setData);
-  }, [company, from, to, state, branch, staff]);
+    setData(peek<Stats>(statsUrl) ?? null);
+    api<Stats>(statsUrl).then(setData);
+  }, [statsUrl]);
 
   const options = data?.options ?? [];
   const states = [...new Set(options.map((o) => o.state))];

@@ -43,9 +43,14 @@ export type Person = {
 
 export const SIGNED_OUT = "signed-out";
 
+const recent = new Map<string, unknown>();
+
+export const peek = <T,>(path: string) => recent.get(path) as T | undefined;
+
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
+  const method = init.method ?? (init.body || init.form ? "POST" : "GET");
   const res = await fetch(`/api${path}`, {
-    method: init.method ?? (init.body || init.form ? "POST" : "GET"),
+    method,
     headers: init.body ? { "content-type": "application/json" } : undefined,
     body: init.form ?? (init.body ? JSON.stringify(init.body) : undefined),
     credentials: "same-origin",
@@ -53,6 +58,8 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   const data = await res.json().catch(() => ({}));
   if (res.status === 401) dispatchEvent(new Event(SIGNED_OUT));
   if (!res.ok) throw new Error(data.error ?? "Ralat rangkaian");
+  if (path === "/logout" || path === "/login") recent.clear();
+  else if (method === "GET") recent.set(path, data);
   return data as T;
 }
 

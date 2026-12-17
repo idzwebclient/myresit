@@ -78,7 +78,7 @@ export function useCamera(facing: "user" | "environment", audio = false) {
       return;
     }
     navigator.mediaDevices
-      .getUserMedia({ video: audio ? { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } : { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio })
+      .getUserMedia({ video: audio ? { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } : { facingMode: facing, width: { ideal: 1280 }, height: { ideal: 720 } }, audio })
       .then((s) => {
         live = s;
         setStream(s);
@@ -132,22 +132,25 @@ export default function Camera({ shot, onCapture, onCancel }: { shot: Shot; onCa
   }
 
   return (
-    <div className={`cam-inline shot-${shot}`} aria-label={guide.title}>
-      <div className="cam-stage" ref={stage.ref}>
-        <video ref={video} className={guide.facing === "user" ? "mirror" : ""} autoPlay playsInline muted />
-        {stage.width > 0 && <Frame shot={shot} width={stage.width} height={stage.height} />}
-        <p className="cam-hint">{error || guide.hint}</p>
+    <>
+      <div className={`cam-inline shot-${shot}`} aria-label={guide.title}>
+        <div className="cam-stage" ref={stage.ref}>
+          <video ref={video} className={guide.facing === "user" ? "mirror" : ""} autoPlay playsInline muted />
+          {stage.width > 0 && <Frame shot={shot} width={stage.width} height={stage.height} />}
+          {error && <p className="cam-error">{error}</p>}
+        </div>
+        <div className="cam-bar">
+          <label className="cam-icon" aria-label="Pilih fail dari galeri">
+            <Icon name="image" />
+            <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onCapture(e.target.files[0])} />
+          </label>
+          <button type="button" className="shutter" onClick={take} disabled={!stream || taking} aria-label="Ambil gambar" />
+          <button type="button" className="cam-icon" onClick={onCancel} aria-label="Tutup kamera">
+            <Icon name="close" />
+          </button>
+        </div>
       </div>
-      <div className="cam-bar">
-        <label className="btn ghost dark">
-          Pilih fail
-          <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onCapture(e.target.files[0])} />
-        </label>
-        <button type="button" className="shutter" onClick={take} disabled={!stream || taking} aria-label="Ambil gambar" />
-        <button type="button" className="btn ghost dark" onClick={onCancel}>
-          Tutup
-        </button>
-      </div>
-    </div>
+      <small className="cam-guide">{guide.hint}</small>
+    </>
   );
 }

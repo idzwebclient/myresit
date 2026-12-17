@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
 import { CLAIM_CATEGORIES, CLAIMERS } from "../../shared/claims";
-import { api, fileUrl, type Me } from "../api";
+import { api, peek, fileUrl, type Me } from "../api";
 import { count, dateOf, rmSen, today } from "../format";
 import { Icon } from "../icons";
 import { Drawer, Empty, Field, PageHead, PhotoField, Search, Select, useToast } from "../ui";
@@ -37,7 +37,7 @@ const EMPTY = { claim_date: today(), category: "", amount: "", purpose: "", rece
 const day = (iso: string) => dateOf(`${iso} 00:00:00`);
 
 export default function Claims({ me }: { me: Me }) {
-  const [list, setList] = useState<Claim[] | null>(null);
+  const [list, setList] = useState<Claim[] | null>(() => peek<Claim[]>("/claims") ?? null);
   const [filter, setFilter] = useState<"mine" | "pending" | "all">("all");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);

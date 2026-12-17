@@ -1,12 +1,12 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
-import { api, type Withdrawal } from "../api";
+import { api, peek, type Withdrawal } from "../api";
 import { count, rmSen } from "../format";
 import { Drawer, Empty, Field, PageHead, Skeleton, useToast } from "../ui";
 import { STATUS, STATUS_PILL } from "./Earnings";
 
 export default function Payouts({ company }: { company: number }) {
-  const [list, setList] = useState<Withdrawal[] | null>(null);
+  const [list, setList] = useState<Withdrawal[] | null>(() => peek<Withdrawal[]>(`/wallet/requests?company=${company}`) ?? null);
   const [onlyPending, setOnlyPending] = useState(true);
   const [act, setAct] = useState<{ w: Withdrawal; status: "paid" | "rejected" } | null>(null);
   const [reference, setReference] = useState("");

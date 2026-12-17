@@ -1,27 +1,43 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { Feature } from "../shared/features";
 import { ROLE_LABEL } from "../shared/roles";
 import { api, type Company, fileUrl, type Me, type Session, SIGNED_OUT } from "./api";
 import { Features } from "./features";
 import { Icon, type IconName } from "./icons";
-import Branches from "./pages/Branches";
 import ChangePassword from "./pages/ChangePassword";
-import Claims from "./pages/Claims";
-import Companies from "./pages/Companies";
-import Customers from "./pages/Customers";
 import Home from "./pages/Home";
-import Earnings from "./pages/Earnings";
 import Login from "./pages/Login";
-import Payouts from "./pages/Payouts";
-import Profile from "./pages/Profile";
-import PriceList from "./pages/PriceList";
 import PublicReceipt from "./pages/PublicReceipt";
 import Receipts from "./pages/Receipts";
-import Reports from "./pages/Reports";
-import Settings from "./pages/Settings";
-import Users from "./pages/Users";
-import { Avatar, ToastProvider } from "./ui";
+import { Avatar, Skeleton, ToastProvider } from "./ui";
+
+const PAGES = {
+  Branches: () => import("./pages/Branches"),
+  Claims: () => import("./pages/Claims"),
+  Companies: () => import("./pages/Companies"),
+  Customers: () => import("./pages/Customers"),
+  Earnings: () => import("./pages/Earnings"),
+  Payouts: () => import("./pages/Payouts"),
+  Profile: () => import("./pages/Profile"),
+  PriceList: () => import("./pages/PriceList"),
+  Reports: () => import("./pages/Reports"),
+  Settings: () => import("./pages/Settings"),
+  Users: () => import("./pages/Users"),
+};
+
+const Branches = lazy(PAGES.Branches);
+const Claims = lazy(PAGES.Claims);
+const Companies = lazy(PAGES.Companies);
+const Customers = lazy(PAGES.Customers);
+const Earnings = lazy(PAGES.Earnings);
+const Payouts = lazy(PAGES.Payouts);
+const Profile = lazy(PAGES.Profile);
+const PriceList = lazy(PAGES.PriceList);
+const Reports = lazy(PAGES.Reports);
+const Settings = lazy(PAGES.Settings);
+const Users = lazy(PAGES.Users);
+
 
 export type Page = "home" | "receipts" | "customers" | "prices" | "earnings" | "payouts" | "settings" | "users" | "branches" | "companies" | "reports" | "claims" | "profile";
 
@@ -74,6 +90,7 @@ function Shell() {
     setMe(signedIn);
     if (signedIn.user.must_change) return setGate("change");
     setGate("in");
+    if (signedIn.user.company_id) setCompany((current) => current ?? signedIn.user.company_id);
     const list = await api<Company[]>("/companies");
     setCompanies(list);
     const saved = Number(localStorage.getItem(PICKED));
@@ -113,6 +130,12 @@ function Shell() {
     setCompany(null);
     setGate("login");
   }
+
+  useEffect(() => {
+    if (gate !== "in") return;
+    const timer = setTimeout(() => Object.values(PAGES).forEach((load) => load()), 1500);
+    return () => clearTimeout(timer);
+  }, [gate]);
 
   if (gate === "loading") return <div className="boot" aria-busy="true" />;
   if (gate === "change" && me) return <ChangePassword me={me} onDone={boot} onLogout={logout} />;
@@ -179,28 +202,30 @@ function Shell() {
             <CompanySwitcher companies={companies} value={company} onChange={pick} light />
           </div>
         )}
-        {current === "claims" && <Claims me={me} />}
-        {current === "reports" && <Reports me={me} companies={companies} />}
-        {current === "companies" && <Companies list={companies} reload={boot} owner={me.user.role === "owner"} />}
-        {current === "customers" && <Customers />}
-        {current === "prices" && <PriceList />}
-        {current === "earnings" && <Earnings me={me} />}
-        {current === "payouts" && me.user.company_id && <Payouts company={me.user.company_id} />}
-        {current === "settings" && me.user.company_id && <Settings company={me.user.company_id} />}
-        {current === "profile" && <Profile me={me} onLogout={logout} onChanged={boot} />}
-        {needsCompany && !company && (
-          <div className="card notice">
-            <b>Belum ada syarikat</b>
-            <p className="muted">Tambah syarikat pertama untuk mula daftar cawangan dan pengguna.</p>
-            <button className="btn primary" onClick={() => go("companies")}>
-              <Icon name="plus" size={18} /> Tambah syarikat
-            </button>
-          </div>
-        )}
-        {company && current === "home" && <Home key={company} me={me} company={company} go={go} />}
-        {company && current === "receipts" && <Receipts key={`${company}-${start}`} me={me} company={company} start={start} />}
-        {company && current === "branches" && <Branches key={company} me={me} company={company} />}
-        {company && current === "users" && <Users key={company} me={me} company={company} />}
+        <Suspense fallback={<Skeleton />}>
+          {current === "claims" && <Claims me={me} />}
+          {current === "reports" && <Reports me={me} companies={companies} />}
+          {current === "companies" && <Companies list={companies} reload={boot} owner={me.user.role === "owner"} />}
+          {current === "customers" && <Customers />}
+          {current === "prices" && <PriceList />}
+          {current === "earnings" && <Earnings me={me} />}
+          {current === "payouts" && me.user.company_id && <Payouts company={me.user.company_id} />}
+          {current === "settings" && me.user.company_id && <Settings company={me.user.company_id} />}
+          {current === "profile" && <Profile me={me} onLogout={logout} onChanged={boot} />}
+          {needsCompany && !company && (
+            <div className="card notice">
+              <b>Belum ada syarikat</b>
+              <p className="muted">Tambah syarikat pertama untuk mula daftar cawangan dan pengguna.</p>
+              <button className="btn primary" onClick={() => go("companies")}>
+                <Icon name="plus" size={18} /> Tambah syarikat
+              </button>
+            </div>
+          )}
+          {company && current === "home" && <Home key={company} me={me} company={company} go={go} />}
+          {company && current === "receipts" && <Receipts key={`${company}-${start}`} me={me} company={company} start={start} />}
+          {company && current === "branches" && <Branches key={company} me={me} company={company} />}
+          {company && current === "users" && <Users key={company} me={me} company={company} />}
+        </Suspense>
       </main>
 
       <nav className="tabbar" aria-label="Menu bawah">

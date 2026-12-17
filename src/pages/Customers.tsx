@@ -1,6 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
-import { api } from "../api";
+import { api, peek } from "../api";
 import { count, dateOf, grams, rm } from "../format";
 import { Icon } from "../icons";
 import { Drawer, Empty, Field, PageHead, Search, Skeleton, useToast } from "../ui";
@@ -8,7 +8,7 @@ import { Drawer, Empty, Field, PageHead, Search, Skeleton, useToast } from "../u
 type Customer = { id: number; phone: string; name: string; created_at: string; receipts: number; grams: number; commission: number; last_visit: string | null };
 
 export default function Customers() {
-  const [list, setList] = useState<Customer[] | null>(null);
+  const [list, setList] = useState<Customer[] | null>(() => peek<Customer[]>("/customers") ?? null);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ phone: "", name: "" });

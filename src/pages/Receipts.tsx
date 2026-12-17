@@ -1,6 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type FormEvent, useEffect, useRef, useState } from "react";
-import { api, type Visit, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
+import { api, peek, type Visit, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
 import type { Role } from "../../shared/roles";
 import { count, dateOf, grams, rm, rmSen } from "../format";
 import { useFeature } from "../features";
@@ -52,7 +52,7 @@ const toSen = (value: string) => Math.round((Number(value) || 0) * 100);
 const MAKERS = ["partner", "manager", "staff"];
 
 export default function Receipts({ me, company, start = false }: { me: Me; company: number; start?: boolean }) {
-  const [list, setList] = useState<ReceiptRow[] | null>(null);
+  const [list, setList] = useState<ReceiptRow[] | null>(() => peek<ReceiptRow[]>(`/receipts?company=${company}&q=`) ?? null);
   const [purities, setPurities] = useState<Purity[]>([]);
   const [branches, setBranches] = useState<{ id: number; name: string; state: string }[]>([]);
   const [open, setOpen] = useState(start);

@@ -353,8 +353,7 @@ button {
   justify-content: space-between;
   gap: 12px;
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
-  background: rgb(255 255 255 / 85%);
-  backdrop-filter: saturate(1.6) blur(12px);
+  background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
 
@@ -404,8 +403,7 @@ button {
   z-index: 5;
   display: flex;
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
-  background: rgb(255 255 255 / 92%);
-  backdrop-filter: saturate(1.6) blur(12px);
+  background: var(--surface);
   border-top: 1px solid var(--line);
 }
 
@@ -1738,24 +1736,40 @@ select {
   inset: 0;
 }
 
-.cam-hint {
+.cam-error {
   position: absolute;
-  left: 50%;
-  top: 10px;
-  max-width: 90%;
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: rgb(0 0 0 / 60%);
-  font-size: 0.9rem;
+  inset: auto 12px 12px;
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: rgb(0 0 0 / 70%);
+  font-size: 0.85rem;
   text-align: center;
-  transform: translateX(-50%);
+}
+
+.cam-guide {
+  font-size: 0.8rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.cam-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: rgb(255 255 255 / 14%);
+  color: #fff;
+  cursor: pointer;
 }
 
 .script {
   margin: 0;
-  padding: 12px 16px;
+  padding: 10px 14px;
   background: #111;
-  font-size: 1.05rem;
+  font-size: 0.95rem;
   line-height: 1.55;
   text-align: center;
 }
@@ -1765,7 +1779,7 @@ select {
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: 12px;
-  padding: 12px;
+  padding: 10px 14px;
 }
 
 .cam-bar > :first-child {
@@ -1784,9 +1798,6 @@ select {
   width: 100%;
 }
 
-.cam-spacer {
-  width: 1px;
-}
 
 .btn.dark {
   background: rgb(255 255 255 / 10%);
@@ -1825,16 +1836,13 @@ select {
   position: absolute;
   top: 10px;
   right: 10px;
-  padding: 4px 10px;
+  padding: 3px 10px;
   border-radius: 999px;
-  font-size: 0.8rem;
+  font-size: 0.78rem;
   font-variant-numeric: tabular-nums;
-  background: rgb(0 0 0 / 60%);
-}
-
-.rec.on {
   background: #e5484d;
 }
+
 
 .make {
   display: grid;

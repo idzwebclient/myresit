@@ -70,8 +70,8 @@ export default function Recorder({ script, onDone, onCancel }: { script: string;
           <>
             <video ref={video} className="mirror" autoPlay playsInline muted />
             {stage.width > 0 && <Frame shot="face" width={stage.width} height={stage.height} />}
-            {error && <p className="cam-hint">{error}</p>}
-            <span className={recording ? "rec on" : "rec"}>{recording ? clock(seconds) : `Maks ${clock(MAX_SECONDS)}`}</span>
+            {error && <p className="cam-error">{error}</p>}
+            {recording && <span className="rec">{clock(seconds)}</span>}
           </>
         )}
       </div>
@@ -88,13 +88,13 @@ export default function Recorder({ script, onDone, onCancel }: { script: string;
           </>
         ) : (
           <>
-            <span className="cam-spacer" />
+            <span />
             <button type="button" className={recording ? "shutter stop" : "shutter record"} onClick={recording ? stop : start} disabled={!stream} aria-label={recording ? "Henti rakam" : "Mula rakam"} />
             {recording ? (
-              <span className="cam-spacer" />
+              <span />
             ) : (
-              <button type="button" className="btn ghost dark" onClick={onCancel}>
-                Tutup
+              <button type="button" className="cam-icon" onClick={onCancel} aria-label="Tutup kamera">
+                <Icon name="close" />
               </button>
             )}
           </>

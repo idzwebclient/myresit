@@ -1,6 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
-import { api, type Me, type Wallet } from "../api";
+import { api, peek, type Me, type Wallet } from "../api";
 import { count, grams, rm } from "../format";
 import { Icon } from "../icons";
 import { Drawer, Empty, Field, PageHead, Skeleton, useToast } from "../ui";
@@ -9,7 +9,7 @@ export const STATUS = { pending: "Dalam proses", paid: "Sudah dibayar", rejected
 export const STATUS_PILL = { pending: "pill warn", paid: "pill ok", rejected: "pill bad" } as const;
 
 export default function Earnings({ me }: { me: Me }) {
-  const [data, setData] = useState<Wallet | null>(null);
+  const [data, setData] = useState<Wallet | null>(() => peek<Wallet>("/wallet") ?? null);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ amount: "", bank_name: "", bank_account: "", bank_holder: me.user.name });
   const [busy, setBusy] = useState(false);

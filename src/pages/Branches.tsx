@@ -1,14 +1,14 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
 import { STATES } from "../../shared/roles";
-import { api, type Branch, type Me, type Person } from "../api";
+import { api, peek, type Branch, type Me, type Person } from "../api";
 import { Icon } from "../icons";
 import { Drawer, Empty, Field, PageHead, Search, Select, Skeleton, Steps, useToast } from "../ui";
 
 const EMPTY = { name: "", state: "", partner_id: "", address: "", phone: "" };
 
 export default function Branches({ me, company }: { me: Me; company: number }) {
-  const [list, setList] = useState<Branch[] | null>(null);
+  const [list, setList] = useState<Branch[] | null>(() => peek<Branch[]>(`/branches?company=${company}`) ?? null);
   const [partners, setPartners] = useState<Person[]>([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(EMPTY);

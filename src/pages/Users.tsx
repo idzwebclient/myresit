@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
 import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLE_LABEL, type Role, STATES } from "../../shared/roles";
-import { api, type Branch, fileUrl, type Me, type Person } from "../api";
+import { api, peek, type Branch, fileUrl, type Me, type Person } from "../api";
 import { useFeature } from "../features";
 import ChangeRequests from "../ChangeRequests";
 import { Icon } from "../icons";
@@ -17,7 +17,7 @@ const MANAGES: Partial<Record<Role, Role[]>> = {
 const EMPTY = { name: "", ic_no: "", phone: "", photo_key: "", ic_key: "", role: "", state: "", branch_id: "", recruited_by: "", password: "" };
 
 export default function Users({ me, company }: { me: Me; company: number }) {
-  const [list, setList] = useState<Person[] | null>(null);
+  const [list, setList] = useState<Person[] | null>(() => peek<Person[]>(`/users?company=${company}`) ?? null);
   const [branches, setBranches] = useState<Branch[]>([]);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<Person | null>(null);
