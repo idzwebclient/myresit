@@ -55,8 +55,14 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const [list, setList] = useState<ReceiptRow[] | null>(() => peek<ReceiptRow[]>(`/receipts?company=${company}&q=`) ?? null);
   const [purities, setPurities] = useState<Purity[]>([]);
   const [branches, setBranches] = useState<{ id: number; name: string; state: string }[]>([]);
-  const [open, setOpen] = useState(start);
-  const [form, setForm] = useState(() => ({ ...EMPTY, token: newToken(), branch_id: String(me.user.branch_id ?? "") }));
+  const draftKey = `receipt-draft:${me.user.id}:${company}`;
+  const fresh = () => ({ ...EMPTY, token: newToken(), branch_id: String(me.user.branch_id ?? "") });
+  const [draft] = useState(() => {
+    const saved = sessionStorage.getItem(draftKey);
+    return saved ? (JSON.parse(saved) as ReturnType<typeof fresh>) : null;
+  });
+  const [open, setOpen] = useState(start || !!draft);
+  const [form, setForm] = useState(() => draft ?? fresh());
   const [agent, setAgent] = useState<string | null>(null);
   const [known, setKnown] = useState<{ name: string; ic: string } | null>(null);
   const [confirmIc, setConfirmIc] = useState(false);
@@ -71,6 +77,12 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const canMake = MAKERS.includes(me.user.role);
   const canSend = me.user.role !== "agent";
   const agentOn = useFeature("agent");
+
+  useEffect(() => {
+    const blank = !form.phone && !form.name && !form.ic_no && !form.item_key && !form.ic_key && !form.video_key && form.items.every((it) => !it.purity && !it.weight_g && !it.amount);
+    if (blank) sessionStorage.removeItem(draftKey);
+    else sessionStorage.setItem(draftKey, JSON.stringify(form));
+  }, [form]);
 
   const load = (term = "") => api<ReceiptRow[]>(`/receipts?company=${company}&q=${encodeURIComponent(term)}`).then(setList);
 
@@ -170,7 +182,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     toast(made.new_agent ? "Resit disimpan dan customer kini didaftar sebagai agent. Hantar ke WhatsApp sekarang." : "Resit berjaya disimpan. Hantar ke WhatsApp sekarang.");
     setOpen(false);
     setViewId(made.id);
-    setForm({ ...EMPTY, token: newToken(), branch_id: String(me.user.branch_id ?? "") });
+    setForm(fresh());
     setVideoStale(false);
     setPick(null);
     load(query.trim());
@@ -550,7 +562,7 @@ function VoidForm({ id, onDone }: { id: number; onDone: () => void }) {
         <Icon name="close" size={18} /> Batal resit
       </summary>
       <form className="void-form" onSubmit={submit}>
-        <p className="muted">Resit tidak dipadam. Ia ditanda BATAL, dan komisen agent serta perekrut ditolak daripada baki mereka.</p>
+        <p className="muted">Resit tidak dipadam. Ia ditanda BATAL, dan komisen agent ditolak daripada bakinya.</p>
         <Field label="Sebab batal" value={reason} onChange={setReason} placeholder="Contoh: salah isi berat" />
         {error && <p className="alert">{error}</p>}
         <button className="btn danger" disabled={busy || reason.trim().length < 3}>

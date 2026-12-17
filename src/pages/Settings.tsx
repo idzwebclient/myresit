@@ -242,7 +242,7 @@ export default function Settings({ company }: { company: number }) {
               <div className="set-head">
                 <div>
                   <h2>Komisen agent</h2>
-                  <p className="muted">Bayaran kepada agent untuk setiap gram customernya. Perekrut dapat kadar yang sama untuk customer agent di bawahnya.</p>
+                  <p className="muted">Bayaran kepada agent untuk setiap gram customernya. Bila agent jual barang sendiri, komisen pergi kepada agent yang merekrutnya. Satu jualan, satu komisen.</p>
                 </div>
               </div>
               <div className="set-rates">

@@ -32,6 +32,7 @@ customers.post("/", async (c) => {
   const body = await check.body(c);
   const phone = check.phone(body);
   const name = check.nameOptional(body, "name");
+  if (phone === user.phone) fail(409, "Anda tidak boleh daftar nombor telefon sendiri sebagai customer");
   const existing = await c.env.DB.prepare(
     "SELECT cu.id, cu.agent_id, EXISTS (SELECT 1 FROM receipts r WHERE r.customer_id = cu.id) AS visited FROM customers cu WHERE cu.company_id = ? AND cu.phone = ?",
   )

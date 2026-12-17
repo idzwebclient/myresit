@@ -4,17 +4,19 @@ const PAGES = 156;
 const MAX_DELETE = 1000;
 const KEY = /^(c\d+|logo)\/[0-9a-f-]{36}$/;
 
-const USED = `SELECT k FROM (
-    SELECT item_key AS k FROM receipts
-    UNION ALL SELECT ic_key FROM receipts
-    UNION ALL SELECT video_key FROM receipts
-    UNION ALL SELECT still_key FROM receipts
-    UNION ALL SELECT transfer_key FROM receipts
-    UNION ALL SELECT photo_key FROM users
-    UNION ALL SELECT ic_key FROM users
-    UNION ALL SELECT receipt_key FROM claims
-    UNION ALL SELECT logo_key FROM companies
-  ) WHERE k IN (SELECT value FROM json_each(?))`;
+const SOURCES = [
+  ["receipts", "item_key"],
+  ["receipts", "ic_key"],
+  ["receipts", "video_key"],
+  ["receipts", "still_key"],
+  ["receipts", "transfer_key"],
+  ["users", "photo_key"],
+  ["users", "ic_key"],
+  ["claims", "receipt_key"],
+  ["companies", "logo_key"],
+];
+
+const USED = `SELECT value AS k FROM json_each(?) WHERE ${SOURCES.map(([table, column]) => `value IN (SELECT ${column} FROM ${table})`).join(" OR ")}`;
 
 export async function cleanup(env: Env) {
   const db = env.DB;

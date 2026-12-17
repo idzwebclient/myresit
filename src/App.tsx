@@ -126,6 +126,7 @@ function Shell() {
 
   async function logout() {
     await api("/logout", { method: "POST" });
+    sessionStorage.clear();
     setMe(null);
     setCompany(null);
     setGate("login");

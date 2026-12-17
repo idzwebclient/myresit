@@ -35,12 +35,21 @@ receipts.get("/customer", async (c) => {
        (SELECT COUNT(*) FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.customer_id = cu.id AND r.void_at IS NULL AND ${seen}) AS visits,
        (SELECT date(MAX(r.created_at), '+8 hours') FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.customer_id = cu.id AND r.void_at IS NULL AND ${seen}) AS last_visit
      FROM customers cu JOIN companies co ON co.id = cu.company_id
-     LEFT JOIN users a ON a.id = cu.agent_id AND a.active = 1 AND ${hasSql("agent")}
+     LEFT JOIN users a ON a.id = cu.agent_id AND a.active = 1 AND a.phone <> cu.phone AND ${hasSql("agent")}
      WHERE cu.company_id = ? AND cu.phone = ?`,
   )
     .bind(...seenArgs, ...seenArgs, company, phone)
-    .first();
-  return c.json(customer);
+    .first<{ name: string; ic_no: string | null; address: string | null; agent_name: string | null; visits: number; last_visit: string | null }>();
+  if (customer?.agent_name || !(await enabled(c.env.DB, company, "agent"))) return c.json(customer);
+  const seller = await c.env.DB.prepare(
+    `SELECT u.name, u.ic_no, rc.name AS recruiter FROM users u
+     LEFT JOIN users rc ON rc.id = u.recruited_by AND rc.role = 'agent' AND rc.active = 1
+     WHERE u.company_id = ? AND u.phone = ? AND u.role = 'agent'`,
+  )
+    .bind(company, phone)
+    .first<{ name: string; ic_no: string | null; recruiter: string | null }>();
+  if (!seller) return c.json(customer);
+  return c.json({ ...(customer ?? { name: seller.name, ic_no: seller.ic_no, address: "", visits: 0, last_visit: null }), agent_name: seller.recruiter });
 });
 
 receipts.get("/", async (c) => {
@@ -146,17 +155,18 @@ receipts.post("/", async (c) => {
     .first<{ id: number; agent_id: number | null }>())!;
   const customerId = customer.id;
 
-  const agent = customer.agent_id && (await enabled(db, company, "agent"))
+  const seller = await db.prepare("SELECT id, recruited_by FROM users WHERE company_id = ? AND phone = ? AND role = 'agent'").bind(company, phone).first<{ id: number; recruited_by: number | null }>();
+  const agentId = customer.agent_id && customer.agent_id !== seller?.id ? customer.agent_id : (seller?.recruited_by ?? null);
+  const agent = agentId && (await enabled(db, company, "agent"))
     ? await db
-        .prepare("SELECT u.id, rc.id AS recruited_by FROM users u LEFT JOIN users rc ON rc.id = u.recruited_by AND rc.role = 'agent' AND rc.active = 1 WHERE u.id = ? AND u.role = 'agent' AND u.active = 1")
-        .bind(customer.agent_id)
-        .first<{ id: number; recruited_by: number | null }>()
+        .prepare("SELECT id FROM users WHERE id = ? AND role = 'agent' AND active = 1")
+        .bind(agentId)
+        .first<{ id: number }>()
     : null;
   const rates = (await db.prepare("SELECT rate_gold, rate_silver FROM companies WHERE id = ?").bind(company).first<{ rate_gold: number; rate_silver: number }>())!;
   const gold = total("emas");
   const silver = total("perak");
   const commission = agent ? Math.round((Math.round(gold * 100) * rates.rate_gold + Math.round(silver * 100) * rates.rate_silver) / 100) : 0;
-  const override = agent?.recruited_by ? commission : 0;
 
   const write = db.batch([
     db.prepare("UPDATE branches SET receipt_seq = receipt_seq + 1 WHERE id = ?").bind(branchId),
@@ -170,8 +180,8 @@ receipts.post("/", async (c) => {
            (SELECT co.code || '-' || b.code || '-' || printf('%06d', b.receipt_seq) FROM branches b JOIN companies co ON co.id = b.company_id WHERE b.id = ?))`,
       )
       .bind(
-        company, branchId, user.id, customerId, agent?.id ?? null, agent?.recruited_by ?? null, kind, gold, silver,
-        value, redeem, loan, paid, cash, transfer, ...bank, kind === "pajak" ? check.name(body, "institution", "Institusi") : "", commission, override,
+        company, branchId, user.id, customerId, agent?.id ?? null, null, kind, gold, silver,
+        value, redeem, loan, paid, cash, transfer, ...bank, kind === "pajak" ? check.name(body, "institution", "Institusi") : "", commission, 0,
         ...keys, transferKey, check.optional(body, "note"), token, name, icNo, address, branchId,
       ),
     ...items.map((i) =>
