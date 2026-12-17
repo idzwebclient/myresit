@@ -80,7 +80,11 @@ export default function Users({ me, company }: { me: Me; company: number }) {
 
   const toggleActive = () => {
     const next = !view!.active;
-    const ask = next ? `Aktifkan semula ${view!.name}?` : `Nyahaktifkan ${view!.name}? Dia tidak boleh log masuk lagi sehingga diaktifkan semula.`;
+    const ask = next
+      ? `Aktifkan semula ${view!.name}?`
+      : view!.role === "agent"
+        ? `Nyahaktifkan ${view!.name}? Dia tidak boleh log masuk lagi. Semua customernya dilepaskan dan agent di bawahnya jadi tanpa perekrut. Ini kekal walaupun dia diaktifkan semula.`
+        : `Nyahaktifkan ${view!.name}? Dia tidak boleh log masuk lagi sehingga diaktifkan semula.`;
     if (!confirm(ask)) return;
     act(() => api(`/users/${view!.id}`, { method: "PATCH", body: { name: view!.name, phone: view!.phone, active: next } }), next ? `${view!.name} diaktifkan` : `${view!.name} dinyahaktifkan`);
   };

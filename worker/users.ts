@@ -167,6 +167,12 @@ users.patch("/:id", async (c) => {
   await c.env.DB.batch([
     c.env.DB.prepare("UPDATE users SET name = ?, phone = ?, active = ? WHERE id = ?").bind(name, phone, active, target.id),
     ...(active ? [] : [c.env.DB.prepare("DELETE FROM sessions WHERE user_id = ?").bind(target.id)]),
+    ...(active || target.role !== "agent"
+      ? []
+      : [
+          c.env.DB.prepare("UPDATE customers SET agent_id = NULL WHERE agent_id = ?").bind(target.id),
+          c.env.DB.prepare("UPDATE users SET recruited_by = NULL WHERE recruited_by = ?").bind(target.id),
+        ]),
   ]);
   return c.json({ ok: true });
 });
