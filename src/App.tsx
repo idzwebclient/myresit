@@ -176,13 +176,15 @@ function Shell() {
         </nav>
 
         <div className="side-user">
-          <Avatar name={me.user.name} />
-          <span>
-            <b>{me.user.name}</b>
-            <small>{ROLE_LABEL[me.user.role]}</small>
-          </span>
-          <button className="icon-btn" onClick={logout} aria-label="Log keluar" title="Log keluar">
-            <Icon name="logout" />
+          <div className="side-who">
+            <Avatar name={me.user.name} />
+            <span>
+              <b>{me.user.name}</b>
+              <small>{ROLE_LABEL[me.user.role]}</small>
+            </span>
+          </div>
+          <button type="button" className="side-logout" onClick={logout}>
+            <Icon name="logout" size={18} /> Log keluar
           </button>
         </div>
       </aside>

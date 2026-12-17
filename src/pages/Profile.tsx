@@ -148,9 +148,11 @@ export default function Profile({ me, onLogout, onChanged }: { me: Me; onLogout:
           <Icon name="key" size={18} /> Simpan kata laluan
         </button>
       </form>
-      <button className="btn ghost wide mobile-only" onClick={onLogout}>
-        <Icon name="logout" size={18} /> Log keluar
-      </button>
+      <div className="mobile-only">
+        <button type="button" className="btn logout wide" onClick={onLogout}>
+          <Icon name="logout" size={18} /> Log keluar
+        </button>
+      </div>
     </section>
   );
 }

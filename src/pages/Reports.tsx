@@ -335,6 +335,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
               all.map((r) => <ReceiptView key={r.id} r={r} media={(kind) => fileUrl(kind === "logo" ? r.logo_key : r[`${kind}_key`])} />)
             ) : (
               <article className="report-doc">
+                <style>{"@page { margin: 12mm 10mm; }"}</style>
                 <header>
                   <div>
                     <h1>Laporan resit</h1>

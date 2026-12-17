@@ -40,7 +40,7 @@ export default function ChangePassword({ me, onDone, onLogout }: { me: Me; onDon
         <button className="btn primary wide" disabled={busy || !form.current || form.next.length < 8 || form.next !== form.again}>
           {busy ? "Sila tunggu…" : "Simpan dan teruskan"}
         </button>
-        <button type="button" className="btn ghost wide" onClick={onLogout}>
+        <button type="button" className="btn logout wide" onClick={onLogout}>
           <Icon name="logout" size={18} /> Log keluar
         </button>
       </form>
