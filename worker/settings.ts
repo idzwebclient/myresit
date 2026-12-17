@@ -27,8 +27,8 @@ function hqOnly(role: string) {
 settings.get("/", async (c) => {
   const company = await companyFor(c, c.req.query("company"));
   const [purities, rates] = await c.env.DB.batch([
-    c.env.DB.prepare("SELECT id, metal, name, percent FROM purities WHERE company_id = ? AND active = 1 ORDER BY metal, id").bind(company),
-    c.env.DB.prepare("SELECT rate_gold, rate_silver FROM companies WHERE id = ?").bind(company),
+    c.env.DB.prepare("SELECT id, metal, name, percent, adjust_sen FROM purities WHERE company_id = ? AND active = 1 ORDER BY metal, id").bind(company),
+    c.env.DB.prepare("SELECT rate_gold, rate_silver, gold_upah_sen FROM companies WHERE id = ?").bind(company),
   ]);
   return c.json({ purities: purities.results, ...(rates.results[0] as object) });
 });
@@ -53,8 +53,12 @@ settings.patch("/purities/:id", async (c) => {
   hqOnly(user.role);
   const body = await check.body(c);
   const percent = Math.round(Number(body.percent) * 100) / 100;
+  const adjust = Math.round(Number(body.adjust) * 100);
   if (!(percent >= 0 && percent <= 100)) fail(400, "Peratus mesti antara 0 hingga 100");
-  await c.env.DB.prepare("UPDATE purities SET percent = ? WHERE id = ? AND company_id = ?").bind(percent, Number(c.req.param("id")), user.company_id).run();
+  if (!(Math.abs(adjust) <= 100000)) fail(400, "Pelarasan tidak sah");
+  await c.env.DB.prepare("UPDATE purities SET percent = ?, adjust_sen = ? WHERE id = ? AND company_id = ?")
+    .bind(percent, adjust, Number(c.req.param("id")), user.company_id)
+    .run();
   return c.json({ ok: true });
 });
 
@@ -62,6 +66,16 @@ settings.delete("/purities/:id", async (c) => {
   const user = c.get("user");
   hqOnly(user.role);
   await c.env.DB.prepare("UPDATE purities SET active = 0 WHERE id = ? AND company_id = ?").bind(Number(c.req.param("id")), user.company_id).run();
+  return c.json({ ok: true });
+});
+
+settings.patch("/upah", async (c) => {
+  const user = c.get("user");
+  hqOnly(user.role);
+  const body = await check.body(c);
+  const upah = Math.round(Number(body.upah) * 100);
+  if (!(upah >= 0 && upah <= 10000000)) fail(400, "Upah tidak sah");
+  await c.env.DB.prepare("UPDATE companies SET gold_upah_sen = ? WHERE id = ?").bind(upah, user.company_id).run();
   return c.json({ ok: true });
 });
 
@@ -84,17 +98,23 @@ settings.get("/prices", async (c) => {
   const res = await fetch(MARKET, { cf: { cacheTtl: 60, cacheEverything: true } });
   if (!res.ok) fail(502, "Harga pasaran tidak dapat dimuatkan. Cuba sebentar lagi.");
   const market = (await res.json()) as { gold: { sell: number }; silver: { buy: number }; updated_at: string };
-  const base = { emas: market.gold.sell / TAEL, perak: market.silver.buy };
-  const { results } = await c.env.DB.prepare("SELECT id, metal, name, percent FROM purities WHERE company_id = ? AND active = 1 AND percent > 0 ORDER BY metal, percent DESC")
-    .bind(user.company_id)
-    .all<{ id: number; metal: "emas" | "perak"; name: string; percent: number }>();
+  const [company, purities] = await c.env.DB.batch([
+    c.env.DB.prepare("SELECT gold_upah_sen FROM companies WHERE id = ?").bind(user.company_id),
+    c.env.DB.prepare("SELECT id, metal, name, percent, adjust_sen FROM purities WHERE company_id = ? AND active = 1 AND percent > 0 ORDER BY metal, percent DESC").bind(user.company_id),
+  ]);
+  const upah = (company.results[0] as { gold_upah_sen: number }).gold_upah_sen;
+  const tael = Math.round(market.gold.sell * 100);
+  const base = { emas: (tael - upah) / TAEL, perak: market.silver.buy * 100 };
+  const list = purities.results as { id: number; metal: "emas" | "perak"; name: string; percent: number; adjust_sen: number }[];
   return c.json({
     updated_at: market.updated_at,
-    base: { emas: Math.round(base.emas * 100), perak: Math.round(base.perak * 100) },
-    list: results.map((p) => {
-      const gram = Math.round(base[p.metal] * p.percent);
-      return { ...p, gram, tael: Math.round(gram * TAEL) };
-    }),
+    market: { gold_tael: tael, silver_gram: Math.round(base.perak), upah },
+    base: { emas: Math.round(base.emas), perak: Math.round(base.perak) },
+    list: list
+      .map((p) => {
+        return { ...p, gram: Math.max(0, Math.round((base[p.metal] * p.percent) / 100) + p.adjust_sen) };
+      })
+      .sort((a, b) => a.metal.localeCompare(b.metal) || b.gram - a.gram),
   });
 });
 

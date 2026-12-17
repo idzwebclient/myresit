@@ -10,9 +10,19 @@ const GROUPS = [
   { metal: "perak", label: "Perak" },
 ] as const;
 
+const zone = { timeZone: "Asia/Kuala_Lumpur" } as const;
+const CLOCK_TIME = new Intl.DateTimeFormat("ms-MY", { ...zone, hour: "numeric", minute: "2-digit", second: "2-digit", hour12: true });
+const CLOCK_DATE = new Intl.DateTimeFormat("ms-MY", { ...zone, weekday: "long", day: "numeric", month: "long", year: "numeric" });
+
 export default function PriceList() {
   const [data, setData] = useState<Prices | null>(null);
   const [error, setError] = useState("");
+  const [now, setNow] = useState(() => new Date());
+
+  useEffect(() => {
+    const tick = setInterval(() => setNow(new Date()), 1000);
+    return () => clearInterval(tick);
+  }, []);
 
   useEffect(() => {
     const load = () =>
@@ -24,13 +34,18 @@ export default function PriceList() {
         (e) => setError(e.message),
       );
     load();
-    const timer = setInterval(load, 60_000);
+    const timer = setInterval(load, 30_000);
     return () => clearInterval(timer);
   }, []);
 
   return (
     <section>
-      <PageHead title="Harga hari ini" subtitle={data ? `Dikemas kini ${data.updated_at} · dimuat semula setiap minit` : "Memuatkan…"} />
+      <PageHead title="Harga hari ini" subtitle={data ? `Harga pasaran dikemas kini ${data.updated_at}` : "Memuatkan…"} />
+      <div className="clock" aria-live="off">
+        <span className="live-dot" />
+        <b>{CLOCK_TIME.format(now)}</b>
+        <span>{CLOCK_DATE.format(now)}</span>
+      </div>
       {error && <p className="alert">{error}</p>}
       {!data ? (
         !error && <Skeleton />
@@ -54,8 +69,7 @@ export default function PriceList() {
                   <thead>
                     <tr>
                       <th>Mutu</th>
-                      <th className="r">Segram</th>
-                      {metal === "emas" && <th className="r">Setahil (37.8 g)</th>}
+                      <th className="r">Harga segram</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -67,7 +81,6 @@ export default function PriceList() {
                         <td className="r">
                           <b>{rmSen(p.gram)}</b>
                         </td>
-                        {metal === "emas" && <td className="r">{rmSen(p.tael)}</td>}
                       </tr>
                     ))}
                   </tbody>

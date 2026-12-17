@@ -13,7 +13,8 @@ const METALS = [
 export default function Settings({ company }: { company: number }) {
   const [data, setData] = useState<Data | null>(null);
   const [prices, setPrices] = useState<Prices | null>(null);
-  const [percent, setPercent] = useState<Record<number, string>>({});
+  const [edit, setEdit] = useState<Record<number, { percent: string; adjust: string }>>({});
+  const [upah, setUpah] = useState("");
   const [draft, setDraft] = useState({ emas: "", perak: "" });
   const [rates, setRates] = useState({ rate_gold: "", rate_silver: "" });
   const [busy, setBusy] = useState(false);
@@ -22,7 +23,8 @@ export default function Settings({ company }: { company: number }) {
   async function load() {
     const next = await api<Data>(`/settings?company=${company}`);
     setData(next);
-    setPercent(Object.fromEntries(next.purities.map((p) => [p.id, String(p.percent)])));
+    setEdit(Object.fromEntries(next.purities.map((p) => [p.id, { percent: String(p.percent), adjust: String(p.adjust_sen / 100) }])));
+    setUpah(String(next.gold_upah_sen / 100));
     api<Prices>("/settings/prices").then(setPrices, () => setPrices(null));
     setRates({ rate_gold: String(next.rate_gold / 100), rate_silver: String(next.rate_silver / 100) });
   }
@@ -50,15 +52,33 @@ export default function Settings({ company }: { company: number }) {
       setDraft((d) => ({ ...d, [metal]: "" }));
     }, `Mutu ${draft[metal]} ditambah`);
 
-  const savePercent = (p: Purity) => {
-    if (Number(percent[p.id]) === p.percent) return;
-    run(() => api(`/settings/purities/${p.id}`, { method: "PATCH", body: { percent: percent[p.id] } }), `Peratus ${p.name} disimpan`);
+  const change = (id: number, key: "percent" | "adjust", value: string) => setEdit((x) => ({ ...x, [id]: { ...x[id], [key]: value } }));
+
+  const savePurity = (p: Purity) => {
+    const row = edit[p.id];
+    if (Number(row.percent) === p.percent && Math.round(Number(row.adjust) * 100) === p.adjust_sen) return;
+    run(() => api(`/settings/purities/${p.id}`, { method: "PATCH", body: row }), `Mutu ${p.name} disimpan`);
   };
 
+  const saveUpah = () => run(() => api("/settings/upah", { method: "PATCH", body: { upah } }), "Upah disimpan");
+
   const priceOf = (p: Purity) => {
-    const value = Number(percent[p.id]);
-    return prices && value > 0 ? rmSen(Math.round((prices.base[p.metal] * value) / 100)) : "—";
+    const row = edit[p.id];
+    const value = Number(row?.percent);
+    if (!prices || !(value > 0)) return "—";
+    return rmSen(Math.max(0, Math.round((prices.base[p.metal] * value) / 100) + Math.round(Number(row.adjust || 0) * 100)));
   };
+
+  const cell = (p: Purity, key: "percent" | "adjust", label: string) => (
+    <input
+      aria-label={`${label} ${p.name}`}
+      inputMode="decimal"
+      value={edit[p.id]?.[key] ?? ""}
+      onChange={(e) => change(p.id, key, e.target.value)}
+      onBlur={() => savePurity(p)}
+      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+    />
+  );
 
   const remove = (p: Purity) => run(() => api(`/settings/purities/${p.id}`, { method: "DELETE" }), `Mutu ${p.name} dibuang`);
 
@@ -70,7 +90,7 @@ export default function Settings({ company }: { company: number }) {
         title="Tetapan"
         subtitle={
           prices
-            ? `Harga pasaran ${prices.updated_at}: emas ${rmSen(prices.base.emas)}/g (sell ÷ 37.8), perak ${rmSen(prices.base.perak)}/g (buy)`
+            ? `Harga pasaran ${prices.updated_at}: emas ${rmSen(prices.market.gold_tael)}/tael (sell), perak ${rmSen(prices.market.silver_gram)}/g (buy)`
             : "Senarai mutu, harga untuk agent dan kadar komisen"
         }
       />
@@ -87,24 +107,36 @@ export default function Settings({ company }: { company: number }) {
                   <b>{label}</b>
                   <span className="muted">{list.length} pilihan</span>
                 </div>
+                <p className="formula">
+                  {metal === "emas" ? "(Harga tael − upah) ÷ 37.8 × % mutu ± pelarasan" : "Harga segram × % mutu ± pelarasan"}
+                </p>
+                {metal === "emas" && (
+                  <form
+                    className="add-row"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      saveUpah();
+                    }}
+                  >
+                    <Field label="Upah (RM / tael)" value={upah} onChange={setUpah} inputMode="decimal" />
+                    <button className="btn" disabled={busy || Number(upah) * 100 === data.gold_upah_sen}>
+                      <Icon name="check" size={18} /> Simpan
+                    </button>
+                  </form>
+                )}
                 <div className="rows">
                   <div className="row head">
                     <span>Mutu</span>
-                    <span>% harga pasaran</span>
+                    <span className="r">% mutu</span>
+                    <span className="r">± RM / g</span>
                     <span className="r">Harga / g</span>
                     <span />
                   </div>
                   {list.map((p) => (
                     <div key={p.id} className="row">
                       <b>{p.name}</b>
-                      <input
-                        aria-label={`Peratus ${p.name}`}
-                        inputMode="decimal"
-                        value={percent[p.id] ?? ""}
-                        onChange={(e) => setPercent((x) => ({ ...x, [p.id]: e.target.value }))}
-                        onBlur={() => savePercent(p)}
-                        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-                      />
+                      {cell(p, "percent", "Peratus")}
+                      {cell(p, "adjust", "Pelarasan")}
                       <span className="r">{priceOf(p)}</span>
                       <button type="button" className="icon-btn" aria-label={`Buang ${p.name}`} disabled={busy} onClick={() => remove(p)}>
                         <Icon name="close" size={16} />
