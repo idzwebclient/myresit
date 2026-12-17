@@ -63,7 +63,7 @@ session.get("/me", async (c) => {
   const user = await currentUser(c);
   if (!user) return c.json({ user: null, company: null, branch: null });
   const company = user.company_id
-    ? await c.env.DB.prepare("SELECT id, name, code, logo_key, features FROM companies WHERE id = ?").bind(user.company_id).first<Record<string, unknown>>()
+    ? await c.env.DB.prepare("SELECT id, name, code, logo_key, features, (SELECT COUNT(*) FROM withdrawals w WHERE w.company_id = companies.id AND w.status = 'pending') AS pending_payouts FROM companies WHERE id = ?").bind(user.company_id).first<Record<string, unknown>>()
     : null;
   if (company) company.features = readFeatures(company.features);
   const branch = user.branch_id

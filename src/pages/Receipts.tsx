@@ -43,6 +43,7 @@ const EMPTY = {
   ic_key: "",
   video_key: "",
   still_key: "",
+  video_for: "",
   transfer_key: "",
 };
 
@@ -56,6 +57,9 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const [open, setOpen] = useState(start);
   const [form, setForm] = useState(() => ({ ...EMPTY, token: newToken(), branch_id: String(me.user.branch_id ?? "") }));
   const [agent, setAgent] = useState<string | null>(null);
+  const [known, setKnown] = useState<{ name: string; ic: string } | null>(null);
+  const [confirmIc, setConfirmIc] = useState(false);
+  const [videoStale, setVideoStale] = useState(false);
   const [repeat, setRepeat] = useState<{ visits: number; last_visit: string | null } | null>(null);
   const [query, setQuery] = useState("");
   const [unsent, setUnsent] = useState(false);
@@ -90,6 +94,8 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   useEffect(() => {
     setAgent(null);
     setRepeat(null);
+    setKnown(null);
+    setConfirmIc(false);
     if (filled.current && filled.current !== phone) {
       filled.current = "";
       setForm((f) => ({ ...f, name: "", ic_no: "", address: "" }));
@@ -100,6 +106,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
       const found = await api<{ name: string; ic_no: string; address: string; agent_name: string | null; visits: number; last_visit: string | null } | null>(`/receipts/customer?company=${company}&phone=${phone}`);
       if (!found || !live) return;
       setAgent(found.agent_name);
+      if (found.ic_no) setKnown({ name: found.name, ic: found.ic_no });
       setRepeat({ visits: found.visits, last_visit: found.last_visit });
       filled.current = phone;
       setForm((f) => ({ ...f, name: found.name || f.name, ic_no: found.ic_no || f.ic_no, address: found.address || f.address }));
@@ -118,7 +125,9 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const cash = form.method === "tunai" ? paid : form.method === "bank" ? 0 : toSen(form.cash);
   const transfer = paid - cash;
 
-  const customerReady = /^01\d{8,9}$/.test(phone) && !!form.name.trim() && form.ic_no.replace(/\D/g, "").length === 12 && !!form.branch_id;
+  const icDigits = form.ic_no.replace(/\D/g, "");
+  const icClash = !!known && icDigits.length === 12 && known.ic.replace(/\D/g, "") !== icDigits;
+  const customerReady = /^01\d{8,9}$/.test(phone) && !!form.name.trim() && icDigits.length === 12 && !!form.branch_id && (!icClash || confirmIc);
   const itemsReady =
     form.items.every((it) => !!it.purity && (it.purity !== OTHER || !!it.remark.trim()) && Number(it.weight_g) > 0 && (pajak || Number(it.amount) > 0)) &&
     (!pajak || (!!form.institution.trim() && redeem > 0)) &&
@@ -126,19 +135,26 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     cash >= 0 &&
     transfer >= 0 &&
     (transfer === 0 || (!!form.bank_name.trim() && !!form.bank_account.trim() && !!form.bank_holder.trim()));
-  const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key && !!form.still_key && (transfer === 0 || !!form.transfer_key);
-
   const script = `Saya, ${form.name || "(nama)"}, No. IC ${form.ic_no || "(IC)"}, mengaku barang ini milik saya yang sah dan bukan barang curi. Saya bersetuju menjual barang ini dengan harga ${rmSen(value)}${redeem ? `, termasuk tebus surat pajak ${rmSen(redeem)}` : ""}.`;
 
+  const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key && form.video_for === script && !!form.still_key && (transfer === 0 || !!form.transfer_key);
+
+  useEffect(() => {
+    if (!form.video_key || form.video_for === script) return;
+    setForm((f) => ({ ...f, video_key: "", still_key: "", video_for: "" }));
+    setVideoStale(true);
+  }, [script]);
+
   async function save() {
-    const { phone: _, name, ic_no, address, items, transfer_key, ...rest } = form;
+    const { phone: _, name, ic_no, address, items, transfer_key, video_for: __, ...rest } = form;
     const made = await api<{ id: number; new_agent: boolean }>("/receipts", {
-      body: { ...rest, customer: { phone, name, ic_no, address }, items, paid: form.payout, cash: cash / 100, transfer_key: transfer > 0 ? transfer_key : "" },
+      body: { ...rest, customer: { phone, name, ic_no, address, confirm_ic: icClash && confirmIc }, items, paid: form.payout, cash: cash / 100, transfer_key: transfer > 0 ? transfer_key : "" },
     });
     toast(made.new_agent ? "Resit disimpan dan customer kini didaftar sebagai agent. Hantar ke WhatsApp sekarang." : "Resit berjaya disimpan. Hantar ke WhatsApp sekarang.");
     setOpen(false);
     setViewId(made.id);
     setForm({ ...EMPTY, token: newToken(), branch_id: String(me.user.branch_id ?? "") });
+    setVideoStale(false);
     load(query.trim());
   }
 
@@ -290,6 +306,17 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     )}
                     <Field caps="title" label="Nama penuh" value={form.name} onChange={set("name")} />
                     <Field label="No. IC" value={form.ic_no} onChange={set("ic_no")} inputMode="numeric" placeholder="900101-14-5678" />
+                    {icClash && (
+                      <div className="alert">
+                        <p>
+                          No. telefon ini sudah didaftar atas nama <b>{known.name}</b> dengan No. IC <span className="mono">{known.ic}</span>. Semak semula nombor telefon.
+                        </p>
+                        <label className="check">
+                          <input type="checkbox" checked={confirmIc} onChange={(e) => setConfirmIc(e.target.checked)} />
+                          Saya sahkan nombor ini kini milik customer ini (nama dan IC lama akan diganti)
+                        </label>
+                      </div>
+                    )}
                     <Field caps="title" label="Alamat" value={form.address} onChange={set("address")} />
                   </>
                 ),
@@ -398,10 +425,14 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     <VideoField
                       label="Video akuan (kamera depan)"
                       value={{ video: form.video_key, still: form.still_key }}
-                      onChange={(k) => setForm((f) => ({ ...f, video_key: k.video, still_key: k.still }))}
+                      onChange={(k) => {
+                        setVideoStale(false);
+                        setForm((f) => ({ ...f, video_key: k.video, still_key: k.still, video_for: script }));
+                      }}
                       company={company}
                       script={script}
                     />
+                    {videoStale && <p className="alert">Maklumat customer atau jumlah wang berubah selepas video dirakam. Sila rakam video akuan semula.</p>}
                     {transfer > 0 && (
                       <PhotoField
                         label={`Bukti bank transfer ${rmSen(transfer)} (simpanan sahaja, tidak dalam resit)`}

@@ -34,7 +34,7 @@ app.use("/branches/*", requireUser);
 app.use("/users/*", requireUser);
 app.use("/stats/*", requireUser);
 app.use("/receipts/*", requireUser);
-app.use("/wallet/*", requireUser, needs("agent"));
+app.use("/wallet/*", requireUser);
 app.use("/settings/*", requireUser);
 app.use("/customers/*", requireUser, needs("agent"));
 app.use("/reports/*", requireUser);

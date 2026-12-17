@@ -6,7 +6,7 @@ export type Session = Omit<Me, "user"> & { user: Me["user"] | null };
 
 export type Me = {
   user: { id: number; code: string | null; company_id: number | null; role: Role; name: string; phone: string; state: string | null; branch_id: number | null; must_change: number };
-  company: { id: number; name: string; code: string; logo_key: string | null; features: Feature[] } | null;
+  company: { id: number; name: string; code: string; logo_key: string | null; features: Feature[]; pending_payouts: number } | null;
   branch: { id: number; name: string; code: string } | null;
 };
 

@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { type App, fail } from "./auth";
 import * as check from "./check";
+import { needs } from "./features";
 
 const wallet = new Hono<App>();
 
@@ -11,7 +12,7 @@ const BALANCE = `(SELECT COALESCE(SUM(CASE WHEN agent_id = :me THEN commission_s
 
 const balanceSql = (me: number) => BALANCE.replaceAll(":me", String(me));
 
-wallet.get("/", async (c) => {
+wallet.get("/", needs("agent"), async (c) => {
   const user = c.get("user");
   if (user.role !== "agent") fail(403, "Untuk agent sahaja");
   const me = user.id;
@@ -46,7 +47,7 @@ wallet.get("/", async (c) => {
   return c.json({ ...e, income: e.own + e.team, ...m, balance: e.own + e.team - m.paid - m.pending, history: history.results, downline: team.results });
 });
 
-wallet.post("/withdraw", async (c) => {
+wallet.post("/withdraw", needs("agent"), async (c) => {
   const user = c.get("user");
   if (user.role !== "agent") fail(403, "Untuk agent sahaja");
   const body = await check.body(c);

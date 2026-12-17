@@ -91,6 +91,10 @@ receipts.post("/", async (c) => {
   const name = check.name(customerBody, "name", "Nama pelanggan");
   const icNo = check.ic(customerBody);
   const address = check.nameOptional(customerBody, "address");
+  const known = await c.env.DB.prepare("SELECT name, ic_no FROM customers WHERE company_id = ? AND phone = ?").bind(company, phone).first<{ name: string; ic_no: string | null }>();
+  const digits = (ic: string | null) => (ic ?? "").replace(/\D/g, "");
+  if (digits(known?.ic_no ?? null) && digits(known!.ic_no) !== digits(icNo) && customerBody.confirm_ic !== true)
+    fail(409, `No. telefon ini sudah didaftar atas nama ${known!.name} dengan No. IC lain. Semak semula nombor telefon, atau sahkan pertukaran maklumat.`);
 
   const { results: allowed } = await c.env.DB.prepare("SELECT metal, name FROM purities WHERE company_id = ? AND active = 1").bind(company).all<{ metal: string; name: string }>();
   const rawItems = Array.isArray(body.items) ? (body.items as Record<string, unknown>[]) : [];
@@ -142,12 +146,15 @@ receipts.post("/", async (c) => {
   const customerId = customer.id;
 
   const agent = customer.agent_id && (await enabled(db, company, "agent"))
-    ? await db.prepare("SELECT id, recruited_by FROM users WHERE id = ? AND role = 'agent' AND active = 1").bind(customer.agent_id).first<{ id: number; recruited_by: number | null }>()
+    ? await db
+        .prepare("SELECT u.id, rc.id AS recruited_by FROM users u LEFT JOIN users rc ON rc.id = u.recruited_by AND rc.role = 'agent' AND rc.active = 1 WHERE u.id = ? AND u.role = 'agent' AND u.active = 1")
+        .bind(customer.agent_id)
+        .first<{ id: number; recruited_by: number | null }>()
     : null;
   const rates = (await db.prepare("SELECT rate_gold, rate_silver FROM companies WHERE id = ?").bind(company).first<{ rate_gold: number; rate_silver: number }>())!;
   const gold = total("emas");
   const silver = total("perak");
-  const commission = agent ? Math.round(gold * rates.rate_gold + silver * rates.rate_silver) : 0;
+  const commission = agent ? Math.round((Math.round(gold * 100) * rates.rate_gold + Math.round(silver * 100) * rates.rate_silver) / 100) : 0;
   const override = agent?.recruited_by ? commission : 0;
 
   const write = db.batch([
@@ -238,7 +245,8 @@ receipts.get("/:id", async (c) => {
   const user = c.get("user");
   const [scope, args] = receiptScope(user);
   const company = user.role === "owner" ? "1 = 1" : "r.company_id = ?";
-  const receipt = await receiptDetail(c.env.DB, `r.id = ? AND ${company} AND ${scope}`, Number(c.req.param("id")), ...(user.role === "owner" ? [] : [user.company_id]), ...args);
+  const receipt: Record<string, unknown> & { id: number } = await receiptDetail(c.env.DB, `r.id = ? AND ${company} AND ${scope}`, Number(c.req.param("id")), ...(user.role === "owner" ? [] : [user.company_id]), ...args);
+  if (user.role === "agent") delete receipt.transfer_key;
   const [seen, seenArgs] = repeatScope(user);
   const { results: history } = await c.env.DB.prepare(
     `SELECT b.name AS branch, b.state, COUNT(*) AS count, date(MAX(r.created_at), '+8 hours') AS last_visit
