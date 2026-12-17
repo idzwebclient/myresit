@@ -8,13 +8,15 @@ import Companies from "./pages/Companies";
 import Home from "./pages/Home";
 import Login from "./pages/Login";
 import Profile from "./pages/Profile";
+import Receipts from "./pages/Receipts";
 import Users from "./pages/Users";
 import { Avatar, ToastProvider } from "./ui";
 
-export type Page = "home" | "users" | "branches" | "companies" | "profile";
+export type Page = "home" | "receipts" | "users" | "branches" | "companies" | "profile";
 
 const NAV: { page: Page; label: string; icon: IconName; show: (me: Me) => boolean }[] = [
   { page: "home", label: "Utama", icon: "home", show: () => true },
+  { page: "receipts", label: "Resit", icon: "receipt", show: () => true },
   { page: "companies", label: "Syarikat", icon: "building", show: (me) => me.user.role === "owner" },
   { page: "branches", label: "Cawangan", icon: "store", show: (me) => me.user.role !== "agent" },
   { page: "users", label: "Pengguna", icon: "users", show: (me) => me.user.role !== "staff" },
@@ -37,6 +39,7 @@ function Shell() {
   const [page, setPage] = useState<Page>(pageFromUrl);
   const [companies, setCompanies] = useState<Company[]>([]);
   const [company, setCompany] = useState<number | null>(null);
+  const [start, setStart] = useState(false);
 
   async function boot() {
     const data = await api<Session>("/me");
@@ -59,7 +62,8 @@ function Shell() {
     return () => removeEventListener("popstate", onPop);
   }, []);
 
-  function go(next: Page) {
+  function go(next: Page, fresh = false) {
+    setStart(fresh);
     history.pushState(null, "", next === "home" ? "/" : `/${next}`);
     setPage(next);
     scrollTo(0, 0);
@@ -78,7 +82,7 @@ function Shell() {
   const nav = NAV.filter((n) => n.show(me));
   const current = nav.some((n) => n.page === page) ? page : "home";
   const brand = me.company ?? companies.find((c) => c.id === company) ?? null;
-  const needsCompany = current === "home" || current === "branches" || current === "users";
+  const needsCompany = current === "home" || current === "receipts" || current === "branches" || current === "users";
   const title = nav.find((n) => n.page === current)!.label;
 
   return (
@@ -159,6 +163,7 @@ function Shell() {
           </div>
         )}
         {company && current === "home" && <Home key={company} me={me} company={company} go={go} />}
+        {company && current === "receipts" && <Receipts key={`${company}-${start}`} me={me} company={company} start={start} />}
         {company && current === "branches" && <Branches key={company} me={me} company={company} />}
         {company && current === "users" && <Users key={company} me={me} company={company} />}
       </main>

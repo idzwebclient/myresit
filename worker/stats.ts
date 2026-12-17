@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { Hono } from "hono";
-import type { App, User } from "./auth";
-import { companyFor } from "./scope";
+import type { App } from "./auth";
+import { companyFor, receiptScope } from "./scope";
 
 const stats = new Hono<App>();
 
@@ -11,19 +11,11 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const SUMS = `COUNT(*) AS count, COALESCE(SUM(r.paid_sen), 0) AS paid, COALESCE(SUM(r.gold_g), 0) AS gold,
   COALESCE(SUM(r.suasa_g), 0) AS suasa, COALESCE(SUM(r.silver_g), 0) AS silver`;
 
-function roleScope(user: User): [string, unknown[]] {
-  if (user.role === "partner") return ["b.partner_id = ?", [user.id]];
-  if (user.role === "manager") return ["r.branch_id = ?", [user.branch_id]];
-  if (user.role === "staff") return ["r.staff_id = ?", [user.id]];
-  if (user.role === "agent") return ["(r.agent_id = ? OR r.recruiter_id = ?)", [user.id, user.id]];
-  return ["1 = 1", []];
-}
-
 stats.get("/", async (c) => {
   const user = c.get("user");
   const q = c.req.query();
   const company = await companyFor(c, q.company);
-  const [scopeSql, scopeArgs] = roleScope(user);
+  const [scopeSql, scopeArgs] = receiptScope(user);
 
   const base = ["r.company_id = ?", scopeSql];
   const baseArgs: unknown[] = [company, ...scopeArgs];

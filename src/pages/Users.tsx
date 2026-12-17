@@ -180,8 +180,8 @@ export default function Users({ me, company }: { me: Me; company: number }) {
                 ready: !!form.photo_key && !!form.ic_key,
                 body: (
                   <div className="pair">
-                    <PhotoField label="Gambar diri" value={form.photo_key} onChange={set("photo_key")} company={company} />
-                    <PhotoField label="Gambar IC" value={form.ic_key} onChange={set("ic_key")} company={company} />
+                    <PhotoField label="Gambar muka" value={form.photo_key} onChange={set("photo_key")} company={company} shot="face" />
+                    <PhotoField label="Gambar IC" value={form.ic_key} onChange={set("ic_key")} company={company} shot="ic" />
                   </div>
                 ),
               },

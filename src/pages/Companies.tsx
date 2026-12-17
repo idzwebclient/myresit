@@ -85,7 +85,7 @@ export default function Companies({ list, reload }: { list: Company[]; reload: (
               {
                 title: "Logo",
                 ready: true,
-                body: <PhotoField label="Logo syarikat" value={form.logo_key} onChange={set("logo_key")} kind="logo" />,
+                body: <PhotoField label="Logo syarikat" value={form.logo_key} onChange={set("logo_key")} shot="logo" />,
               },
             ]}
           />

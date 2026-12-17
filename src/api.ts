@@ -50,7 +50,31 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   return data as T;
 }
 
+export async function upload(file: Blob, company?: number | null, kind?: "logo") {
+  const form = new FormData();
+  form.append("file", file);
+  if (kind) form.append("kind", kind);
+  if (company) form.append("company", String(company));
+  return (await api<{ key: string }>("/files", { form })).key;
+}
+
 export const fileUrl = (key: string | null) => (key ? `/api/files/${key}` : "");
+
+export type ReceiptRow = {
+  id: number;
+  number: string;
+  kind: "beli" | "pajak";
+  paid_sen: number;
+  gold_g: number;
+  suasa_g: number;
+  silver_g: number;
+  created_at: string;
+  customer: string;
+  phone: string;
+  branch: string;
+  staff: string;
+  agent: string | null;
+};
 
 type Sums = { count: number; paid: number; gold: number; suasa: number; silver: number };
 export type StatRow = Sums & { id?: number; name: string; code?: string; state?: string; manager?: string | null; role?: Role; branch?: string };

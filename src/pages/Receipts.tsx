@@ -1,0 +1,320 @@
+/*! © Trulab Production. Developed by Trulab Studio Division. */
+import { useEffect, useState } from "react";
+import { api, type Me, type ReceiptRow } from "../api";
+import { count, grams, rm } from "../format";
+import { Icon } from "../icons";
+import { Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast, VideoField } from "../ui";
+
+type Metal = "emas" | "suasa" | "perak";
+type Item = { metal: Metal; purity: string; weight_g: string; price: string };
+type Method = "tunai" | "bank" | "campur";
+
+const PURITY: Record<Metal, string[]> = {
+  emas: ["999", "916", "835", "750", "585", "375"],
+  suasa: ["Suasa"],
+  perak: ["999", "925", "800"],
+};
+const METAL_LABEL: Record<Metal, string> = { emas: "Emas", suasa: "Suasa", perak: "Perak" };
+const METHODS: { value: Method; label: string }[] = [
+  { value: "tunai", label: "Tunai" },
+  { value: "bank", label: "Bank transfer" },
+  { value: "campur", label: "Tunai + bank" },
+];
+
+const newItem = (): Item => ({ metal: "emas", purity: "916", weight_g: "", price: "" });
+const EMPTY = {
+  kind: "beli" as "beli" | "pajak",
+  branch_id: "",
+  phone: "",
+  name: "",
+  ic_no: "",
+  address: "",
+  items: [newItem()],
+  institution: "",
+  loan: "",
+  redeem: "",
+  method: "tunai" as Method,
+  cash: "",
+  bank_name: "",
+  bank_account: "",
+  bank_holder: "",
+  note: "",
+  item_key: "",
+  ic_key: "",
+  video_key: "",
+};
+
+const toSen = (value: string) => Math.round((Number(value) || 0) * 100);
+const MAKERS = ["partner", "manager", "staff"];
+
+export default function Receipts({ me, company, start = false }: { me: Me; company: number; start?: boolean }) {
+  const [list, setList] = useState<ReceiptRow[] | null>(null);
+  const [branches, setBranches] = useState<{ id: number; name: string; state: string }[]>([]);
+  const [open, setOpen] = useState(start);
+  const [form, setForm] = useState({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
+  const [agent, setAgent] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const toast = useToast();
+  const set = (key: keyof typeof EMPTY) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
+  const canMake = MAKERS.includes(me.user.role);
+
+  const load = () => api<ReceiptRow[]>(`/receipts?company=${company}`).then(setList);
+
+  useEffect(() => {
+    load();
+    if (canMake) api<typeof branches>(`/receipts/branches?company=${company}`).then(setBranches);
+  }, [company]);
+
+  const phone = form.phone.replace(/\D/g, "");
+  useEffect(() => {
+    setAgent(null);
+    if (!/^01\d{8,9}$/.test(phone)) return;
+    const timer = setTimeout(async () => {
+      const found = await api<{ name: string; ic_no: string; address: string; agent_name: string | null } | null>(`/receipts/customer?company=${company}&phone=${phone}`);
+      if (!found) return;
+      setAgent(found.agent_name);
+      setForm((f) => ({ ...f, name: f.name || found.name, ic_no: f.ic_no || found.ic_no, address: f.address || found.address }));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [phone]);
+
+  const setItem = (index: number, patch: Partial<Item>) => setForm((f) => ({ ...f, items: f.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) }));
+  const value = form.items.reduce((sum, it) => sum + Math.round((Number(it.weight_g) || 0) * toSen(it.price)), 0);
+  const redeem = form.kind === "pajak" ? toSen(form.redeem) : 0;
+  const paid = value - redeem;
+  const cash = form.method === "tunai" ? paid : form.method === "bank" ? 0 : toSen(form.cash);
+  const transfer = paid - cash;
+
+  const customerReady = /^01\d{8,9}$/.test(phone) && !!form.name.trim() && form.ic_no.replace(/\D/g, "").length === 12 && !!form.branch_id;
+  const itemsReady =
+    form.items.every((it) => Number(it.weight_g) > 0 && Number(it.price) > 0) &&
+    (form.kind === "beli" || (!!form.institution.trim() && redeem > 0)) &&
+    paid >= 0 &&
+    cash >= 0 &&
+    transfer >= 0 &&
+    (transfer === 0 || (!!form.bank_name.trim() && !!form.bank_account.trim() && !!form.bank_holder.trim()));
+  const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key;
+
+  const script = `Saya, ${form.name || "(nama)"}, No. IC ${form.ic_no || "(IC)"}, mengaku barang ini milik saya yang sah dan bukan barang curi. Saya bersetuju menjual barang ini dengan harga ${rm(value)}${redeem ? `, termasuk tebus surat pajak ${rm(redeem)}` : ""}.`;
+
+  async function save() {
+    const { phone: _, name, ic_no, address, items, ...rest } = form;
+    const made = await api<{ number: string }>("/receipts", {
+      body: { ...rest, customer: { phone, name, ic_no, address }, items, cash: cash / 100 },
+    });
+    toast(`Resit ${made.number} berjaya disimpan`);
+    setOpen(false);
+    setForm({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
+    load();
+  }
+
+  const q = query.trim().toLowerCase();
+  const rows = (list ?? []).filter((r) => !q || `${r.number} ${r.customer} ${r.phone}`.toLowerCase().includes(q));
+
+  return (
+    <section>
+      <PageHead
+        title="Resit"
+        subtitle={list ? `${count(list.length)} resit terkini` : "Memuatkan…"}
+        action={
+          canMake && (
+            <button className="btn primary" onClick={() => setOpen(true)}>
+              <Icon name="plus" size={18} /> Resit baru
+            </button>
+          )
+        }
+      />
+
+      <div className="toolbar">
+        <Search value={query} onChange={setQuery} placeholder="Cari no. resit, nama atau telefon" />
+      </div>
+
+      {!list ? (
+        <Skeleton />
+      ) : !rows.length ? (
+        <div className="card">
+          <Empty icon="receipt" title={list.length ? "Tiada padanan" : "Belum ada resit"} text={canMake && !list.length ? "Tekan Resit baru untuk mula." : undefined} />
+        </div>
+      ) : (
+        <div className="card flush">
+          <table className="table num">
+            <thead>
+              <tr>
+                <th>No. resit</th>
+                <th>Customer</th>
+                <th className="hide-sm">Cawangan</th>
+                <th className="hide-sm">Agent</th>
+                <th className="r hide-sm">Berat</th>
+                <th className="r">Dibayar</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="static">
+                  <td>
+                    <b className="mono">{r.number}</b>
+                    <small className="sub">
+                      {r.created_at.slice(0, 16)} · {r.kind === "pajak" ? "Tebus pajak" : "Belian"}
+                    </small>
+                  </td>
+                  <td>
+                    <b>{r.customer}</b>
+                    <small className="sub mono">{r.phone}</small>
+                  </td>
+                  <td className="hide-sm">
+                    {r.branch}
+                    <small className="sub">{r.staff}</small>
+                  </td>
+                  <td className="hide-sm">{r.agent ?? "—"}</td>
+                  <td className="r hide-sm">{grams(r.gold_g + r.suasa_g + r.silver_g)}</td>
+                  <td className="r">
+                    <b>{rm(r.paid_sen)}</b>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {open && (
+        <Drawer title="Resit baru" subtitle={form.kind === "pajak" ? "Tebus surat pajak" : "Belian emas, suasa & perak"} onClose={() => setOpen(false)}>
+          <Steps
+            submitLabel="Simpan resit"
+            onSubmit={save}
+            steps={[
+              {
+                title: "Customer",
+                ready: customerReady,
+                body: (
+                  <>
+                    <div className="seg full" role="group" aria-label="Jenis resit">
+                      <button type="button" className={form.kind === "beli" ? "on" : ""} onClick={() => set("kind")("beli")}>
+                        Belian
+                      </button>
+                      <button type="button" className={form.kind === "pajak" ? "on" : ""} onClick={() => set("kind")("pajak")}>
+                        Tebus surat pajak
+                      </button>
+                    </div>
+                    <Select
+                      label="Cawangan bertugas"
+                      value={form.branch_id}
+                      onChange={set("branch_id")}
+                      placeholder="Pilih cawangan"
+                      options={branches.map((b) => ({ value: b.id, label: `${b.name} · ${b.state}${b.id === me.user.branch_id ? " (cawangan sendiri)" : ""}` }))}
+                    />
+                    {!!me.user.branch_id && form.branch_id !== String(me.user.branch_id) && form.branch_id && <p className="agent-tag">Anda sedang ganti di cawangan lain. Resit akan direkod di cawangan ini.</p>}
+                    <Field label="No. telefon" value={form.phone} onChange={set("phone")} inputMode="tel" placeholder="0123456789" />
+                    {agent && (
+                      <p className="agent-tag">
+                        <Icon name="user" size={16} /> Customer agent <b>{agent}</b>
+                      </p>
+                    )}
+                    <Field label="Nama penuh" value={form.name} onChange={set("name")} />
+                    <Field label="No. IC" value={form.ic_no} onChange={set("ic_no")} inputMode="numeric" placeholder="900101-14-5678" />
+                    <Field label="Alamat" value={form.address} onChange={set("address")} />
+                  </>
+                ),
+              },
+              {
+                title: "Barang & bayaran",
+                ready: itemsReady,
+                body: (
+                  <>
+                    {form.items.map((it, i) => (
+                      <fieldset key={i} className="item">
+                        <legend>
+                          Barang {i + 1}
+                          {form.items.length > 1 && (
+                            <button type="button" className="link danger" onClick={() => setForm((f) => ({ ...f, items: f.items.filter((_, j) => j !== i) }))}>
+                              Buang
+                            </button>
+                          )}
+                        </legend>
+                        <div className="grid-2">
+                          <Select
+                            label="Logam"
+                            value={it.metal}
+                            placeholder="Pilih"
+                            onChange={(v) => v && setItem(i, { metal: v as Metal, purity: PURITY[v as Metal][0] })}
+                            options={(Object.keys(METAL_LABEL) as Metal[]).map((m) => ({ value: m, label: METAL_LABEL[m] }))}
+                          />
+                          <Select label="Ketulenan" value={it.purity} onChange={(v) => setItem(i, { purity: v })} options={PURITY[it.metal].map((p) => ({ value: p, label: p }))} />
+                          <Field label="Berat (g)" value={it.weight_g} onChange={(v) => setItem(i, { weight_g: v })} inputMode="decimal" placeholder="0.00" />
+                          <Field label="Harga segram (RM)" value={it.price} onChange={(v) => setItem(i, { price: v })} inputMode="decimal" placeholder="0.00" />
+                        </div>
+                      </fieldset>
+                    ))}
+                    <button type="button" className="btn ghost wide" onClick={() => setForm((f) => ({ ...f, items: [...f.items, newItem()] }))}>
+                      <Icon name="plus" size={18} /> Tambah barang
+                    </button>
+
+                    {form.kind === "pajak" && (
+                      <div className="grid-2">
+                        <Field label="Institusi pajak" value={form.institution} onChange={set("institution")} />
+                        <Field label="Nilai pinjaman (RM)" value={form.loan} onChange={set("loan")} inputMode="decimal" />
+                        <Field label="Jumlah tebus (RM)" value={form.redeem} onChange={set("redeem")} inputMode="decimal" />
+                      </div>
+                    )}
+
+                    <span className="label">Kaedah bayaran</span>
+                    <div className="seg full" role="group" aria-label="Kaedah bayaran">
+                      {METHODS.map((m) => (
+                        <button key={m.value} type="button" className={form.method === m.value ? "on" : ""} onClick={() => set("method")(m.value)}>
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                    {form.method === "campur" && <Field label="Bayaran tunai (RM)" value={form.cash} onChange={set("cash")} inputMode="decimal" hint={`Baki ${rm(Math.max(transfer, 0))} melalui bank`} />}
+                    {transfer > 0 && (
+                      <div className="grid-2">
+                        <Field label="Nama bank" value={form.bank_name} onChange={set("bank_name")} placeholder="Maybank" />
+                        <Field label="No. akaun" value={form.bank_account} onChange={set("bank_account")} inputMode="numeric" />
+                        <Field label="Nama pemegang akaun" value={form.bank_holder} onChange={set("bank_holder")} />
+                      </div>
+                    )}
+
+                    <dl className="sum">
+                      <dt>Nilai barang</dt>
+                      <dd>{rm(value)}</dd>
+                      {redeem > 0 && (
+                        <>
+                          <dt>Tolak tebus pajak</dt>
+                          <dd>− {rm(redeem)}</dd>
+                        </>
+                      )}
+                      {form.method === "campur" && (
+                        <>
+                          <dt>Tunai</dt>
+                          <dd>{rm(cash)}</dd>
+                          <dt>Bank transfer</dt>
+                          <dd>{rm(transfer)}</dd>
+                        </>
+                      )}
+                      <dt className="total">Baki dibayar</dt>
+                      <dd className={paid < 0 ? "total bad" : "total"}>{rm(paid)}</dd>
+                    </dl>
+                  </>
+                ),
+              },
+              {
+                title: "Bukti",
+                ready: proofReady,
+                body: (
+                  <>
+                    <div className="photos">
+                      <PhotoField label="Gambar barang" value={form.item_key} onChange={set("item_key")} company={company} shot="item" />
+                      <PhotoField label="Gambar IC customer" value={form.ic_key} onChange={set("ic_key")} company={company} shot="ic" />
+                    </div>
+                    <VideoField label="Video akuan (kamera depan)" value={form.video_key} onChange={set("video_key")} company={company} script={script} />
+                    <Field label="Catatan / lokasi (pilihan)" value={form.note} onChange={set("note")} />
+                  </>
+                ),
+              },
+            ]}
+          />
+        </Drawer>
+      )}
+    </section>
+  );
+}

@@ -1,8 +1,10 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
-import { api, fileUrl } from "./api";
+import { fileUrl, upload } from "./api";
+import Camera, { type Shot } from "./Camera";
 import { Icon, type IconName } from "./icons";
 import { shrink } from "./image";
+import Recorder from "./Recorder";
 
 type FieldProps = {
   label: string;
@@ -10,7 +12,7 @@ type FieldProps = {
   onChange: (value: string) => void;
   type?: string;
   placeholder?: string;
-  inputMode?: "numeric" | "tel" | "text";
+  inputMode?: "numeric" | "decimal" | "tel" | "text";
   autoComplete?: string;
   hint?: string;
 };
@@ -43,20 +45,73 @@ export function Select({ label, value, onChange, options, placeholder = "Pilih" 
   );
 }
 
-export function PhotoField({ label, value, onChange, company, kind }: { label: string; value: string; onChange: (key: string) => void; company?: number | null; kind?: "logo" }) {
+export function PhotoField({ label, value, onChange, company, shot }: { label: string; value: string; onChange: (key: string) => void; company?: number | null; shot: Shot | "logo" }) {
   const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
   const [error, setError] = useState("");
 
-  async function pick(file: File | undefined) {
-    if (!file) return;
+  async function save(file: Blob) {
+    setOpen(false);
     setBusy(true);
     setError("");
     try {
-      const form = new FormData();
-      form.append("file", await shrink(file, kind === "logo"));
-      if (kind) form.append("kind", kind);
-      if (company) form.append("company", String(company));
-      onChange((await api<{ key: string }>("/files", { form })).key);
+      const image = file.type === "image/jpeg" && shot !== "logo" ? file : await shrink(file, shot === "logo");
+      onChange(await upload(image, company, shot === "logo" ? "logo" : undefined));
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const body = (
+    <span className="photo-box">
+      {value ? (
+        <img src={fileUrl(value)} alt={label} />
+      ) : (
+        <span className="photo-empty">
+          <Icon name="camera" size={28} />
+          {busy ? "Memuat naik…" : shot === "logo" ? "Pilih logo" : "Buka kamera"}
+        </span>
+      )}
+      {value && (
+        <span className="photo-ok">
+          <Icon name="check" size={14} /> Tukar
+        </span>
+      )}
+    </span>
+  );
+
+  return (
+    <div className={`photo${value ? " filled" : ""}`}>
+      <span className="label">{label}</span>
+      {shot === "logo" ? (
+        <label>
+          {body}
+          <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && save(e.target.files[0])} />
+        </label>
+      ) : (
+        <button type="button" className="photo-btn" onClick={() => setOpen(true)} disabled={busy}>
+          {body}
+        </button>
+      )}
+      {error && <small className="error">{error}</small>}
+      {open && shot !== "logo" && <Camera shot={shot} onCapture={save} onClose={() => setOpen(false)} />}
+    </div>
+  );
+}
+
+export function VideoField({ label, value, onChange, company, script }: { label: string; value: string; onChange: (key: string) => void; company: number; script: string }) {
+  const [busy, setBusy] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save(blob: Blob) {
+    setOpen(false);
+    setBusy(true);
+    setError("");
+    try {
+      onChange(await upload(blob, company));
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -65,22 +120,28 @@ export function PhotoField({ label, value, onChange, company, kind }: { label: s
   }
 
   return (
-    <label className={`photo${value ? " filled" : ""}`}>
+    <div className={`photo${value ? " filled" : ""}`}>
       <span className="label">{label}</span>
-      <span className="photo-box">
-        {value ? (
-          <img src={fileUrl(value)} alt={label} />
-        ) : (
-          <span className="photo-empty">
-            <Icon name="camera" size={28} />
-            {busy ? "Memuat naik…" : "Ambil gambar"}
-          </span>
-        )}
-        {value && <span className="photo-ok"><Icon name="check" size={14} /> Tukar</span>}
-      </span>
-      <input type="file" accept="image/*" capture={kind ? undefined : "environment"} hidden onChange={(e) => pick(e.target.files?.[0])} />
+      <button type="button" className="photo-btn" onClick={() => setOpen(true)} disabled={busy}>
+        <span className="photo-box">
+          {value ? (
+            <video src={fileUrl(value)} muted playsInline preload="metadata" />
+          ) : (
+            <span className="photo-empty">
+              <Icon name="video" size={28} />
+              {busy ? "Memuat naik video…" : "Rakam video"}
+            </span>
+          )}
+          {value && (
+            <span className="photo-ok">
+              <Icon name="check" size={14} /> Rakam semula
+            </span>
+          )}
+        </span>
+      </button>
       {error && <small className="error">{error}</small>}
-    </label>
+      {open && <Recorder script={script} onDone={save} onClose={() => setOpen(false)} />}
+    </div>
   );
 }
 

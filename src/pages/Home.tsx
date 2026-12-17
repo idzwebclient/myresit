@@ -33,7 +33,7 @@ const greet = () => {
   return h < 12 ? "Selamat pagi" : h < 15 ? "Selamat tengah hari" : h < 19 ? "Selamat petang" : "Selamat malam";
 };
 
-export default function Home({ me, company, go }: { me: Me; company: number; go: (page: Page) => void }) {
+export default function Home({ me, company, go }: { me: Me; company: number; go: (page: Page, fresh?: boolean) => void }) {
   const role = me.user.role;
   const [period, setPeriod] = useState<Period>("30");
   const [custom, setCustom] = useState({ from: addDays(today(), -29), to: today() });
@@ -109,6 +109,19 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
           )
         }
       />
+
+      {["partner", "manager", "staff"].includes(role) && (
+        <button className="make" onClick={() => go("receipts", true)}>
+          <span className="make-icon">
+            <Icon name="plus" size={26} />
+          </span>
+          <span>
+            <b>Buat resit baru</b>
+            <small>Belian emas, suasa, perak atau tebus surat pajak · 3 langkah</small>
+          </span>
+          <Icon name="chevron" size={22} />
+        </button>
+      )}
 
       <div className="filters">
         <div className="seg" role="group" aria-label="Tempoh">
@@ -253,15 +266,6 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
         </>
       )}
 
-      <div className="card soon">
-        <span className="action-icon">
-          <Icon name="receipt" />
-        </span>
-        <span>
-          <b>Borang resit akan datang</b>
-          <small className="muted">Data di atas ialah data dummy ujian. Borang resit dengan gambar, IC, video, PDF dan WhatsApp dibina seterusnya.</small>
-        </span>
-      </div>
     </section>
   );
 }
