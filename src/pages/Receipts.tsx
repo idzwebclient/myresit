@@ -131,10 +131,10 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 
   async function save() {
     const { phone: _, name, ic_no, address, items, transfer_key, ...rest } = form;
-    const made = await api<{ id: number }>("/receipts", {
+    const made = await api<{ id: number; new_agent: boolean }>("/receipts", {
       body: { ...rest, customer: { phone, name, ic_no, address }, items, paid: form.payout, cash: cash / 100, transfer_key: transfer > 0 ? transfer_key : "" },
     });
-    toast("Resit berjaya disimpan. Hantar ke WhatsApp sekarang.");
+    toast(made.new_agent ? "Resit disimpan dan customer kini didaftar sebagai agent. Hantar ke WhatsApp sekarang." : "Resit berjaya disimpan. Hantar ke WhatsApp sekarang.");
     setOpen(false);
     setViewId(made.id);
     setForm({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });

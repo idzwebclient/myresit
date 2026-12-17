@@ -1,6 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { Hono } from "hono";
-import { type App, fail } from "./auth";
+import { makeCode } from "../shared/codes";
+import { type App, fail, hashPassword } from "./auth";
 import * as check from "./check";
 import { enabled, hasSql } from "./features";
 import { stored } from "./files";
@@ -168,8 +169,30 @@ receipts.post("/", async (c) => {
     ),
   ]);
 
-  return c.json(await db.prepare("SELECT id FROM receipts WHERE token = ?").bind(token).first());
+  const made = (await db.prepare("SELECT id FROM receipts WHERE token = ?").bind(token).first<{ id: number }>())!;
+  const joined = (await enabled(db, company, "agent")) && (await enrol(db, { company, branchId, phone, name, icNo, recruiter: agent?.id ?? null, photo: keys[3], ic: keys[1], by: user.id }));
+  return c.json({ id: made.id, new_agent: joined });
 });
+
+async function enrol(
+  db: D1Database,
+  p: { company: number; branchId: number | null; phone: string; name: string; icNo: string; recruiter: number | null; photo: string; ic: string; by: number },
+) {
+  if (await db.prepare("SELECT 1 FROM users WHERE phone = ?").bind(p.phone).first()) return false;
+  const { results: taken } = await db.prepare("SELECT code FROM users WHERE company_id = ? AND code IS NOT NULL").bind(p.company).all<{ code: string }>();
+  const row = await db
+    .prepare(
+      `INSERT INTO users (company_id, code, role, name, ic_no, phone, password_hash, state, branch_id, recruited_by, photo_key, ic_key, created_by)
+       SELECT ?, ?, 'agent', ?, ?, ?, ?, b.state, NULL, ?, ?, ?, ? FROM branches b WHERE b.id = ?
+       ON CONFLICT DO NOTHING RETURNING id`,
+    )
+    .bind(
+      p.company, makeCode(p.name, taken.map((t) => t.code)), p.name, p.icNo, p.phone, await hashPassword(p.icNo.replace(/\D/g, "").slice(-6)),
+      p.recruiter, p.photo, p.ic, p.by, p.branchId,
+    )
+    .first();
+  return !!row;
+}
 
 export async function receiptDetail(db: D1Database, where: string, ...args: unknown[]) {
   const receipt = await db
@@ -181,7 +204,8 @@ export async function receiptDetail(db: D1Database, where: string, ...args: unkn
          co.name AS company, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state,
          s.name AS staff, s.code AS staff_code, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
-         a.name AS agent, a.phone AS agent_phone
+         a.name AS agent, a.phone AS agent_phone,
+         EXISTS (SELECT 1 FROM users ca WHERE ca.phone = cu.phone AND ca.company_id = r.company_id AND ca.role = 'agent' AND ca.active = 1) AS customer_agent
        FROM receipts r
        JOIN companies co ON co.id = r.company_id
        JOIN branches b ON b.id = r.branch_id

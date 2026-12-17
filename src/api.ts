@@ -129,6 +129,7 @@ export type ReceiptDetail = {
   address: string;
   agent: string | null;
   agent_phone: string | null;
+  customer_agent: number;
   items: { metal: "emas" | "perak"; purity: string; weight_g: number; amount_sen: number }[];
 };
 
