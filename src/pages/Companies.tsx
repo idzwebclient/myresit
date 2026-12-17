@@ -102,9 +102,10 @@ export default function Companies({ list, reload, global, owner }: { list: Compa
                 <div className="company-title">
                   <h3>{co.name}</h3>
                   <p className="muted">{co.address || "Tiada alamat"}</p>
+                  <div className="meta">
+                    <span className={co.active ? "pill ok" : "pill bad"}>{co.active ? "Aktif" : "Digantung"}</span>
+                  </div>
                 </div>
-                {co.demo ? <span className="pill">Dummy</span> : null}
-                <span className={co.active ? "pill ok" : "pill bad"}>{co.active ? "Aktif" : "Digantung"}</span>
               </header>
               <dl className="mini">
                 <dt>Kod resit</dt>

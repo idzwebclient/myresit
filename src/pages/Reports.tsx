@@ -313,7 +313,7 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
                     <tbody>
                       {data.slice(0, 8).map((g) => (
                         <tr key={g.label} className="static">
-                          <td className="clip">{g.label}</td>
+                          <td className="wrap-text">{g.label}</td>
                           <td className="r">{count(g.n)}</td>
                           <td className="r">{grams(g.g)}</td>
                           <td className="r">{rmSen(g.paid)}</td>

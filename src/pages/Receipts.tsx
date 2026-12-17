@@ -238,7 +238,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     </small>
                   </td>
                   <td>
-                    <b className="clip">{r.customer}</b>
+                    <b className="wrap-text">{r.customer}</b>
                     <small className="sub nowrap">
                       <span className="mono">{r.phone}</span>
                       {r.visits > 1 && (
@@ -254,7 +254,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     </small>
                   </td>
                   <td className="hide-sm">
-                    <span className="clip">{r.branch}</span>
+                    <span className="wrap-text">{r.branch}</span>
                     <small className="sub clip">{r.staff}</small>
                   </td>
                   {agentOn && <td className="hide-sm">{r.agent ?? "—"}</td>}

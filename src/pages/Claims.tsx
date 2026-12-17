@@ -187,11 +187,11 @@ export default function Claims({ me }: { me: Me }) {
                   <tr key={c.id} onClick={() => setView(c)} tabIndex={0} onKeyDown={(e) => e.key === "Enter" && setView(c)}>
                     <td className="nowrap">{day(c.claim_date)}</td>
                     <td>
-                      <b className="clip">{c.claimant}</b>
+                      <b className="wrap-text">{c.claimant}</b>
                       <small className="sub clip">{c.branch ?? c.state ?? "—"}</small>
                     </td>
                     <td>
-                      <b className="clip">{c.category}</b>
+                      <b className="wrap-text">{c.category}</b>
                       <small className="sub clip">{c.purpose}</small>
                     </td>
                     <td className="r nowrap">
