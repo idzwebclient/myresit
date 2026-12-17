@@ -6,17 +6,22 @@ import { Icon, type IconName } from "./icons";
 import Branches from "./pages/Branches";
 import Companies from "./pages/Companies";
 import Home from "./pages/Home";
+import Earnings from "./pages/Earnings";
 import Login from "./pages/Login";
+import Payouts from "./pages/Payouts";
 import Profile from "./pages/Profile";
+import PublicReceipt from "./pages/PublicReceipt";
 import Receipts from "./pages/Receipts";
 import Users from "./pages/Users";
 import { Avatar, ToastProvider } from "./ui";
 
-export type Page = "home" | "receipts" | "users" | "branches" | "companies" | "profile";
+export type Page = "home" | "receipts" | "earnings" | "payouts" | "users" | "branches" | "companies" | "profile";
 
 const NAV: { page: Page; label: string; icon: IconName; show: (me: Me) => boolean }[] = [
   { page: "home", label: "Utama", icon: "home", show: () => true },
   { page: "receipts", label: "Resit", icon: "receipt", show: () => true },
+  { page: "earnings", label: "Pendapatan", icon: "wallet", show: (me) => me.user.role === "agent" },
+  { page: "payouts", label: "Withdraw", icon: "wallet", show: (me) => me.user.role === "hq" },
   { page: "companies", label: "Syarikat", icon: "building", show: (me) => me.user.role === "owner" },
   { page: "branches", label: "Cawangan", icon: "store", show: (me) => me.user.role !== "agent" },
   { page: "users", label: "Pengguna", icon: "users", show: (me) => me.user.role !== "staff" },
@@ -26,6 +31,8 @@ const NAV: { page: Page; label: string; icon: IconName; show: (me: Me) => boolea
 const pageFromUrl = () => (location.pathname.slice(1) as Page) || "home";
 
 export default function App() {
+  const token = location.pathname.match(/^\/r\/([a-f0-9]{32})$/)?.[1];
+  if (token) return <PublicReceipt token={token} />;
   return (
     <ToastProvider>
       <Shell />
@@ -152,6 +159,8 @@ function Shell() {
           </label>
         )}
         {current === "companies" && <Companies list={companies} reload={boot} />}
+        {current === "earnings" && <Earnings me={me} />}
+        {current === "payouts" && me.user.company_id && <Payouts company={me.user.company_id} />}
         {current === "profile" && <Profile me={me} onLogout={logout} />}
         {needsCompany && !company && (
           <div className="card notice">

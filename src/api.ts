@@ -74,6 +74,85 @@ export type ReceiptRow = {
   branch: string;
   staff: string;
   agent: string | null;
+  sent_customer_at: string | null;
+  sent_agent_at: string | null;
+};
+
+export type ReceiptDetail = {
+  id: number;
+  number: string;
+  kind: "beli" | "pajak";
+  gold_g: number;
+  suasa_g: number;
+  silver_g: number;
+  value_sen: number;
+  redeem_sen: number;
+  loan_sen: number;
+  paid_sen: number;
+  cash_sen: number;
+  transfer_sen: number;
+  bank_name: string;
+  bank_account: string;
+  bank_holder: string;
+  institution: string;
+  commission_sen?: number;
+  item_key: string;
+  ic_key: string;
+  video_key: string;
+  note: string;
+  token: string;
+  sent_customer_at: string | null;
+  sent_agent_at: string | null;
+  created_at: string;
+  company: string;
+  ssm: string;
+  company_address: string;
+  company_phone: string;
+  logo_key: string | null;
+  branch: string;
+  branch_address: string;
+  branch_phone: string;
+  state: string;
+  staff: string;
+  customer: string;
+  ic_no: string;
+  phone: string;
+  address: string;
+  agent: string | null;
+  agent_phone: string | null;
+  items: { metal: "emas" | "suasa" | "perak"; purity: string; weight_g: number; price_sen: number; amount_sen: number }[];
+};
+
+export type Withdrawal = {
+  id: number;
+  amount_sen: number;
+  bank_name: string;
+  bank_account: string;
+  bank_holder?: string;
+  status: "pending" | "paid" | "rejected";
+  reference: string;
+  created_at: string;
+  handled_at?: string | null;
+  agent?: string;
+  phone?: string;
+  state?: string;
+  handler?: string | null;
+};
+
+export type Wallet = {
+  count: number;
+  gold: number;
+  suasa: number;
+  silver: number;
+  own: number;
+  team: number;
+  team_g: number;
+  income: number;
+  paid: number;
+  pending: number;
+  balance: number;
+  history: Withdrawal[];
+  downline: { id: number; name: string; phone: string; count: number; grams: number; earned: number }[];
 };
 
 type Sums = { count: number; paid: number; gold: number; suasa: number; silver: number };

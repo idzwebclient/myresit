@@ -1,8 +1,9 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
-import { api, type Me, type ReceiptRow } from "../api";
+import { api, fileUrl, type Me, type ReceiptDetail, type ReceiptRow } from "../api";
 import { count, grams, rm } from "../format";
 import { Icon } from "../icons";
+import ReceiptView, { waLink } from "../ReceiptView";
 import { Drawer, Empty, Field, PageHead, PhotoField, Search, Select, Skeleton, Steps, useToast, VideoField } from "../ui";
 
 type Metal = "emas" | "suasa" | "perak";
@@ -54,9 +55,12 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const [form, setForm] = useState({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
   const [agent, setAgent] = useState<string | null>(null);
   const [query, setQuery] = useState("");
+  const [unsent, setUnsent] = useState(false);
+  const [viewId, setViewId] = useState<number | null>(null);
   const toast = useToast();
   const set = (key: keyof typeof EMPTY) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const canMake = MAKERS.includes(me.user.role);
+  const canSend = me.user.role !== "agent";
 
   const load = () => api<ReceiptRow[]>(`/receipts?company=${company}`).then(setList);
 
@@ -99,17 +103,20 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 
   async function save() {
     const { phone: _, name, ic_no, address, items, ...rest } = form;
-    const made = await api<{ number: string }>("/receipts", {
+    const made = await api<{ id: number }>("/receipts", {
       body: { ...rest, customer: { phone, name, ic_no, address }, items, cash: cash / 100 },
     });
-    toast(`Resit ${made.number} berjaya disimpan`);
+    toast("Resit berjaya disimpan. Hantar ke WhatsApp sekarang.");
     setOpen(false);
+    setViewId(made.id);
     setForm({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
     load();
   }
 
   const q = query.trim().toLowerCase();
-  const rows = (list ?? []).filter((r) => !q || `${r.number} ${r.customer} ${r.phone}`.toLowerCase().includes(q));
+  const pending = (r: ReceiptRow) => !r.sent_customer_at || (!!r.agent && !r.sent_agent_at);
+  const waiting = (list ?? []).filter(pending).length;
+  const rows = (list ?? []).filter((r) => (!unsent || pending(r)) && (!q || `${r.number} ${r.customer} ${r.phone}`.toLowerCase().includes(q)));
 
   return (
     <section>
@@ -127,6 +134,16 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 
       <div className="toolbar">
         <Search value={query} onChange={setQuery} placeholder="Cari no. resit, nama atau telefon" />
+        {canSend && (
+          <div className="chips" role="group" aria-label="Tapis status hantar">
+            <button className={!unsent ? "chip on" : "chip"} onClick={() => setUnsent(false)}>
+              Semua
+            </button>
+            <button className={unsent ? "chip on" : "chip"} onClick={() => setUnsent(true)}>
+              Belum hantar ({count(waiting)})
+            </button>
+          </div>
+        )}
       </div>
 
       {!list ? (
@@ -150,7 +167,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="static">
+                <tr key={r.id} onClick={() => setViewId(r.id)}>
                   <td>
                     <b className="mono">{r.number}</b>
                     <small className="sub">
@@ -160,6 +177,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                   <td>
                     <b>{r.customer}</b>
                     <small className="sub mono">{r.phone}</small>
+                    {canSend && pending(r) && <span className="pill warn">Belum hantar</span>}
                   </td>
                   <td className="hide-sm">
                     {r.branch}
@@ -175,6 +193,15 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
             </tbody>
           </table>
         </div>
+      )}
+
+      {viewId && (
+        <ReceiptSheet
+          id={viewId}
+          canSend={canSend}
+          onClose={() => setViewId(null)}
+          onSent={(to) => setList((l) => l && l.map((r) => (r.id === viewId ? { ...r, [to === "customer" ? "sent_customer_at" : "sent_agent_at"]: "now" } : r)))}
+        />
       )}
 
       {open && (
@@ -316,5 +343,52 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
         </Drawer>
       )}
     </section>
+  );
+}
+
+function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: boolean; onClose: () => void; onSent: (to: "customer" | "agent") => void }) {
+  const [r, setR] = useState<ReceiptDetail | null>(null);
+
+  useEffect(() => {
+    api<ReceiptDetail>(`/receipts/${id}`).then(setR);
+  }, [id]);
+
+  async function sent(to: "customer" | "agent") {
+    await api(`/receipts/${id}/sent`, { body: { to } });
+    setR((x) => x && { ...x, [to === "customer" ? "sent_customer_at" : "sent_agent_at"]: "now" });
+    onSent(to);
+  }
+
+  return (
+    <Drawer title={r?.number ?? "Resit"} subtitle={r ? r.customer : "Memuatkan…"} onClose={onClose}>
+      {!r ? (
+        <Skeleton />
+      ) : (
+        <>
+          <div className="send no-print">
+            {canSend && (
+              <a className="btn wa" href={waLink(r, "customer")} target="_blank" rel="noopener" onClick={() => sent("customer")}>
+                <Icon name="send" size={18} /> {r.sent_customer_at ? "Hantar semula ke customer" : "Hantar ke customer"}
+              </a>
+            )}
+            {canSend && r.agent_phone && (
+              <a className="btn wa" href={waLink(r, "agent")} target="_blank" rel="noopener" onClick={() => sent("agent")}>
+                <Icon name="send" size={18} /> {r.sent_agent_at ? "Hantar semula ke agent" : `Hantar ke agent (${r.agent})`}
+              </a>
+            )}
+            <button className="btn ghost" onClick={() => print()}>
+              <Icon name="print" size={18} /> Cetak / PDF
+            </button>
+          </div>
+          {canSend && (
+            <p className="send-state no-print">
+              <span className={r.sent_customer_at ? "pill ok" : "pill warn"}>Customer: {r.sent_customer_at ? "sudah hantar" : "belum hantar"}</span>
+              {r.agent_phone && <span className={r.sent_agent_at ? "pill ok" : "pill warn"}>Agent: {r.sent_agent_at ? "sudah hantar" : "belum hantar"}</span>}
+            </p>
+          )}
+          <ReceiptView r={r} media={(kind) => fileUrl(kind === "logo" ? r.logo_key : r[`${kind}_key`])} />
+        </>
+      )}
+    </Drawer>
   );
 }

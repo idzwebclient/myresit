@@ -34,7 +34,8 @@ receipts.get("/", async (c) => {
   const company = await companyFor(c, c.req.query("company"));
   const [scope, args] = receiptScope(user);
   const { results } = await c.env.DB.prepare(
-    `SELECT r.id, r.number, r.kind, r.paid_sen, r.gold_g, r.suasa_g, r.silver_g, r.created_at,
+    `SELECT r.id, r.number, r.kind, r.paid_sen, r.gold_g, r.suasa_g, r.silver_g, datetime(r.created_at, '+8 hours') AS created_at,
+       r.sent_customer_at, r.sent_agent_at,
        cu.name AS customer, cu.phone, b.name AS branch, s.name AS staff, a.name AS agent
      FROM receipts r
      JOIN branches b ON b.id = r.branch_id
@@ -135,7 +136,55 @@ receipts.post("/", async (c) => {
     ),
   ]);
 
-  return c.json(await db.prepare("SELECT id, number, token FROM receipts WHERE token = ?").bind(token).first());
+  return c.json(await db.prepare("SELECT id FROM receipts WHERE token = ?").bind(token).first());
+});
+
+export async function receiptDetail(db: D1Database, where: string, ...args: unknown[]) {
+  const receipt = await db
+    .prepare(
+      `SELECT r.id, r.number, r.kind, r.gold_g, r.suasa_g, r.silver_g, r.value_sen, r.redeem_sen, r.loan_sen, r.paid_sen,
+         r.cash_sen, r.transfer_sen, r.bank_name, r.bank_account, r.bank_holder, r.institution, r.commission_sen,
+         r.item_key, r.ic_key, r.video_key, r.note, r.token, r.sent_customer_at, r.sent_agent_at,
+         datetime(r.created_at, '+8 hours') AS created_at,
+         co.name AS company, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
+         b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state,
+         s.name AS staff, cu.name AS customer, cu.ic_no, cu.phone, cu.address,
+         a.name AS agent, a.phone AS agent_phone
+       FROM receipts r
+       JOIN companies co ON co.id = r.company_id
+       JOIN branches b ON b.id = r.branch_id
+       JOIN users s ON s.id = r.staff_id
+       JOIN customers cu ON cu.id = r.customer_id
+       LEFT JOIN users a ON a.id = r.agent_id
+       WHERE ${where}`,
+    )
+    .bind(...args)
+    .first<Record<string, unknown> & { id: number }>();
+  if (!receipt) fail(404, "Resit tidak dijumpai");
+  const { results } = await db.prepare("SELECT metal, purity, weight_g, price_sen, amount_sen FROM receipt_items WHERE receipt_id = ? ORDER BY id").bind(receipt.id).all();
+  return { ...receipt, items: results };
+}
+
+receipts.get("/:id", async (c) => {
+  const user = c.get("user");
+  const [scope, args] = receiptScope(user);
+  const company = user.role === "owner" ? "1 = 1" : "r.company_id = ?";
+  return c.json(await receiptDetail(c.env.DB, `r.id = ? AND ${company} AND ${scope}`, Number(c.req.param("id")), ...(user.role === "owner" ? [] : [user.company_id]), ...args));
+});
+
+receipts.post("/:id/sent", async (c) => {
+  const user = c.get("user");
+  if (!["owner", "hq", "partner", "manager", "staff"].includes(user.role)) fail(403, "Tiada kebenaran");
+  const body = await check.body(c);
+  const column = check.oneOf(body.to, ["customer", "agent"] as const, "Penerima") === "customer" ? "sent_customer_at" : "sent_agent_at";
+  const [scope, args] = receiptScope(user);
+  await c.env.DB.prepare(
+    `UPDATE receipts SET ${column} = COALESCE(${column}, datetime('now'))
+     WHERE id IN (SELECT r.id FROM receipts r JOIN branches b ON b.id = r.branch_id WHERE r.id = ? AND (? = 'owner' OR r.company_id = ?) AND ${scope})`,
+  )
+    .bind(Number(c.req.param("id")), user.role, user.company_id, ...args)
+    .run();
+  return c.json({ ok: true });
 });
 
 export default receipts;
