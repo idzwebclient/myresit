@@ -72,6 +72,15 @@ session.get("/me", async (c) => {
   return c.json({ user, company, branch });
 });
 
+session.put("/photo", requireUser, async (c) => {
+  const user = c.get("user");
+  const key = check.text(await check.body(c), "photo_key", "Gambar profil", 120);
+  const folder = user.company_id ? `c${user.company_id}` : "u";
+  if (!new RegExp(`^${folder}/[0-9a-f-]{36}$`).test(key) || !(await c.env.FILES.head(key))) fail(400, "Gambar tidak sah atau belum dimuat naik");
+  await c.env.DB.prepare("UPDATE users SET photo_key = ? WHERE id = ?").bind(key, user.id).run();
+  return c.json({ photo_key: key });
+});
+
 session.post("/password", requireUser, async (c) => {
   const body = await check.body(c);
   const user = c.get("user");

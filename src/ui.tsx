@@ -68,7 +68,7 @@ function useLive(live?: boolean, onLive?: (on: boolean) => void) {
 
 type LiveProps = { live?: boolean; onLive?: (on: boolean) => void };
 
-export function PhotoField({ label, value, onChange, company, shot, live, onLive }: { label: string; value: string; onChange: (key: string) => void; company?: number | null; shot: Shot | "logo" } & LiveProps) {
+export function PhotoField({ label, value, onChange, company, shot, self, live, onLive }: { label: string; value: string; onChange: (key: string) => void; company?: number | null; shot: Shot | "logo"; self?: boolean } & LiveProps) {
   const [busy, setBusy] = useState(false);
   const [on, setOn] = useLive(live, onLive);
   const [error, setError] = useState("");
@@ -79,7 +79,7 @@ export function PhotoField({ label, value, onChange, company, shot, live, onLive
     setError("");
     try {
       const image = await shrink(file, shot === "logo");
-      onChange(await upload(image, company, shot === "logo" ? "logo" : undefined));
+      onChange(await upload(image, company, shot === "logo" ? "logo" : self ? "self" : undefined));
     } catch (e) {
       setError((e as Error).message);
     } finally {

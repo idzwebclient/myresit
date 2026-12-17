@@ -5,7 +5,7 @@ import type { Role } from "../shared/roles";
 export type Session = Omit<Me, "user"> & { user: Me["user"] | null };
 
 export type Me = {
-  user: { id: number; code: string | null; company_id: number | null; role: Role; name: string; phone: string; state: string | null; branch_id: number | null; must_change: number };
+  user: { id: number; code: string | null; company_id: number | null; role: Role; name: string; phone: string; state: string | null; branch_id: number | null; photo_key: string | null; must_change: number };
   company: { id: number; name: string; code: string; logo_key: string | null; features: Feature[]; pending_payouts: number } | null;
   branch: { id: number; name: string; code: string } | null;
 };
@@ -63,7 +63,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
   return data as T;
 }
 
-export async function upload(file: Blob, company?: number | null, kind?: "logo") {
+export async function upload(file: Blob, company?: number | null, kind?: "logo" | "self") {
   const form = new FormData();
   form.append("file", file);
   if (kind) form.append("kind", kind);

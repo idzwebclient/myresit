@@ -2,7 +2,7 @@
 const AGE = 2 * 864e5;
 const PAGES = 156;
 const MAX_DELETE = 1000;
-const KEY = /^(c\d+|logo)\/[0-9a-f-]{36}$/;
+const KEY = /^(c\d+|logo|u)\/[0-9a-f-]{36}$/;
 
 const SOURCES = [
   ["receipts", "item_key"],

@@ -24,7 +24,9 @@ files.post("/", requireUser, async (c) => {
   if (!limit) fail(400, "Jenis fail tidak disokong");
   if (file.size > limit * 1024 * 1024) fail(400, `Fail terlalu besar (maksimum ${limit}MB)`);
 
-  const folder = form.get("kind") === "logo" ? "logo" : `c${await companyFor(c, form.get("company"))}`;
+  const kind = form.get("kind");
+  const own = c.get("user").company_id;
+  const folder = kind === "logo" ? "logo" : kind === "self" ? (own ? `c${own}` : "u") : `c${await companyFor(c, form.get("company"))}`;
   if (folder === "logo" && !["owner", "admin", "hq"].includes(c.get("user").role)) fail(403, "Tiada kebenaran");
   const key = `${folder}/${crypto.randomUUID()}`;
   await c.env.FILES.put(key, file.stream(), { httpMetadata: { contentType: type } });

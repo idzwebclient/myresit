@@ -3,7 +3,7 @@ import { type FormEvent, useEffect, useState } from "react";
 import { ROLE_LABEL } from "../../shared/roles";
 import { api, type Me } from "../api";
 import { Icon } from "../icons";
-import { Avatar, Field, PageHead, useToast } from "../ui";
+import { Avatar, Field, PageHead, PhotoField, useToast } from "../ui";
 
 type Change = { id: number; name: string; phone: string; reason: string; status: "pending" | "approved" | "rejected"; remark: string; created_at: string; decided_at: string | null; decided_name: string | null };
 
@@ -110,7 +110,7 @@ export default function Profile({ me, onLogout, onChanged }: { me: Me; onLogout:
     <section>
       <PageHead title="Profil" />
       <div className="card profile">
-        <Avatar name={me.user.name} size={64} />
+        <Avatar name={me.user.name} src={me.user.photo_key} size={64} />
         <div>
           <h3>{me.user.name}</h3>
           <span className={`pill role-${me.user.role}`}>{ROLE_LABEL[me.user.role]}</span>
@@ -137,6 +137,24 @@ export default function Profile({ me, onLogout, onChanged }: { me: Me; onLogout:
             </>
           )}
         </dl>
+      </div>
+      <div className="card">
+        <h2>Gambar profil</h2>
+        <PhotoField
+          label="Gambar muka"
+          value={me.user.photo_key ?? ""}
+          shot="face"
+          self
+          onChange={async (key) => {
+            try {
+              await api("/photo", { method: "PUT", body: { photo_key: key } });
+              toast("Gambar profil dikemas kini");
+              onChanged();
+            } catch (e) {
+              toast((e as Error).message);
+            }
+          }}
+        />
       </div>
       <ChangeDetails me={me} onChanged={onChanged} />
       <form className="card" onSubmit={submit}>

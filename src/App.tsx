@@ -178,7 +178,7 @@ function Shell() {
 
         <div className="side-user">
           <div className="side-who">
-            <Avatar name={me.user.name} />
+            <Avatar name={me.user.name} src={me.user.photo_key} />
             <span>
               <b>{me.user.name}</b>
               <small>{ROLE_LABEL[me.user.role]}</small>
