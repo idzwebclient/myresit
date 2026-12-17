@@ -8,7 +8,7 @@ const MAX_SECONDS = 90;
 const TYPES = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 
-export default function Recorder({ script, onDone, onClose }: { script: string; onDone: (video: Blob, still: Blob) => void; onClose: () => void }) {
+export default function Recorder({ script, onDone, onCancel }: { script: string; onDone: (video: Blob, still: Blob) => void; onCancel: () => void }) {
   const { video, stream, error } = useCamera("user", true);
   const stage = useSize<HTMLDivElement>();
   const recorder = useRef<MediaRecorder | null>(null);
@@ -62,15 +62,7 @@ export default function Recorder({ script, onDone, onClose }: { script: string; 
   }
 
   return (
-    <div className="cam" role="dialog" aria-modal="true" aria-label="Video akuan">
-      <header className="cam-top">
-        <button type="button" className="cam-icon" onClick={onClose} aria-label="Tutup">
-          <Icon name="close" />
-        </button>
-        <b>Video akuan</b>
-        <span className={recording ? "rec on" : "rec"}>{recording ? clock(seconds) : `Maks ${clock(MAX_SECONDS)}`}</span>
-      </header>
-
+    <div className="cam-inline shot-face" aria-label="Video akuan">
       <div className="cam-stage" ref={stage.ref}>
         {clip ? (
           <video className="cam-shot" src={clip.url} controls playsInline />
@@ -78,12 +70,13 @@ export default function Recorder({ script, onDone, onClose }: { script: string; 
           <>
             <video ref={video} className="mirror" autoPlay playsInline muted />
             {stage.width > 0 && <Frame shot="face" width={stage.width} height={stage.height} />}
-            {error ? <p className="cam-hint">{error}</p> : <div className="script">{script}</div>}
+            {error && <p className="cam-hint">{error}</p>}
+            <span className={recording ? "rec on" : "rec"}>{recording ? clock(seconds) : `Maks ${clock(MAX_SECONDS)}`}</span>
           </>
         )}
       </div>
-
-      <footer className="cam-bar">
+      {!clip && <p className="script">{script}</p>}
+      <div className="cam-bar">
         {clip ? (
           <>
             <button type="button" className="btn ghost dark" onClick={again}>
@@ -97,10 +90,16 @@ export default function Recorder({ script, onDone, onClose }: { script: string; 
           <>
             <span className="cam-spacer" />
             <button type="button" className={recording ? "shutter stop" : "shutter record"} onClick={recording ? stop : start} disabled={!stream} aria-label={recording ? "Henti rakam" : "Mula rakam"} />
-            <span className="cam-spacer" />
+            {recording ? (
+              <span className="cam-spacer" />
+            ) : (
+              <button type="button" className="btn ghost dark" onClick={onCancel}>
+                Tutup
+              </button>
+            )}
           </>
         )}
-      </footer>
+      </div>
     </div>
   );
 }

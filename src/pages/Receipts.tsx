@@ -20,6 +20,7 @@ const METHODS: { value: Method; label: string }[] = [
 ];
 
 const OTHER = "Lain-lain";
+type Proof = "item" | "ic" | "video" | "slip";
 const newToken = () => crypto.randomUUID().replaceAll("-", "");
 const newItem = (): Item => ({ metal: "emas", purity: "", remark: "", weight_g: "", amount: "" });
 const EMPTY = {
@@ -60,6 +61,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const [known, setKnown] = useState<{ name: string; ic: string } | null>(null);
   const [confirmIc, setConfirmIc] = useState(false);
   const [videoStale, setVideoStale] = useState(false);
+  const [pick, setPick] = useState<Proof | "none" | null>(null);
   const [repeat, setRepeat] = useState<{ visits: number; last_visit: string | null } | null>(null);
   const [query, setQuery] = useState("");
   const [unsent, setUnsent] = useState(false);
@@ -139,6 +141,21 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 
   const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key && form.video_for === script && !!form.still_key && (transfer === 0 || !!form.transfer_key);
 
+  const missing = (
+    [
+      ["item", !form.item_key],
+      ["ic", !form.ic_key],
+      ["video", !form.video_key],
+      ["slip", transfer > 0 && !form.transfer_key],
+    ] as [Proof, boolean][]
+  ).find(([, empty]) => empty)?.[0];
+  const liveProof = pick === "none" ? null : (pick ?? missing ?? null);
+  const cam = (proof: Proof) => ({ live: liveProof === proof, onLive: (on: boolean) => setPick(on ? proof : "none") });
+  const proofSet = (key: "item_key" | "ic_key" | "transfer_key") => (value: string) => {
+    set(key)(value);
+    setPick(null);
+  };
+
   useEffect(() => {
     if (!form.video_key || form.video_for === script) return;
     setForm((f) => ({ ...f, video_key: "", still_key: "", video_for: "" }));
@@ -155,6 +172,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     setViewId(made.id);
     setForm({ ...EMPTY, token: newToken(), branch_id: String(me.user.branch_id ?? "") });
     setVideoStale(false);
+    setPick(null);
     load(query.trim());
   }
 
@@ -419,27 +437,30 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                 body: (
                   <>
                     <div className="photos">
-                      <PhotoField label="Gambar barang" value={form.item_key} onChange={set("item_key")} company={company} shot="item" />
-                      <PhotoField label="Gambar IC customer" value={form.ic_key} onChange={set("ic_key")} company={company} shot="ic" />
+                      <PhotoField label="Gambar barang" value={form.item_key} onChange={proofSet("item_key")} company={company} shot="item" {...cam("item")} />
+                      <PhotoField label="Gambar IC customer" value={form.ic_key} onChange={proofSet("ic_key")} company={company} shot="ic" {...cam("ic")} />
                     </div>
                     <VideoField
                       label="Video akuan (kamera depan)"
                       value={{ video: form.video_key, still: form.still_key }}
                       onChange={(k) => {
                         setVideoStale(false);
+                        setPick(null);
                         setForm((f) => ({ ...f, video_key: k.video, still_key: k.still, video_for: script }));
                       }}
                       company={company}
                       script={script}
+                      {...cam("video")}
                     />
                     {videoStale && <p className="alert">Maklumat customer atau jumlah wang berubah selepas video dirakam. Sila rakam video akuan semula.</p>}
                     {transfer > 0 && (
                       <PhotoField
                         label={`Bukti bank transfer ${rmSen(transfer)} (simpanan sahaja, tidak dalam resit)`}
                         value={form.transfer_key}
-                        onChange={set("transfer_key")}
+                        onChange={proofSet("transfer_key")}
                         company={company}
                         shot="slip"
+                        {...cam("slip")}
                       />
                     )}
                     <Field label="Catatan / lokasi (pilihan)" value={form.note} onChange={set("note")} />

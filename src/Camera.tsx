@@ -120,68 +120,34 @@ function crop(video: HTMLVideoElement, shot: Shot, width: number, height: number
   return encode(draw(video, sx, sy, sw, sh, PHOTO_EDGE));
 }
 
-export default function Camera({ shot, onCapture, onClose }: { shot: Shot; onCapture: (blob: Blob) => void; onClose: () => void }) {
+export default function Camera({ shot, onCapture, onCancel }: { shot: Shot; onCapture: (blob: Blob) => void; onCancel: () => void }) {
   const guide = GUIDE[shot];
   const { video, stream, error } = useCamera(guide.facing);
   const stage = useSize<HTMLDivElement>();
-  const [shotUrl, setShotUrl] = useState("");
-  const [blob, setBlob] = useState<Blob | null>(null);
+  const [taking, setTaking] = useState(false);
 
   async function take() {
-    const b = await crop(video.current!, shot, stage.width, stage.height);
-    setBlob(b);
-    setShotUrl(URL.createObjectURL(b));
-  }
-
-  function retake() {
-    URL.revokeObjectURL(shotUrl);
-    setShotUrl("");
-    setBlob(null);
+    setTaking(true);
+    onCapture(await crop(video.current!, shot, stage.width, stage.height));
   }
 
   return (
-    <div className="cam" role="dialog" aria-modal="true" aria-label={guide.title}>
-      <header className="cam-top">
-        <button type="button" className="cam-icon" onClick={onClose} aria-label="Tutup kamera">
-          <Icon name="close" />
-        </button>
-        <b>{guide.title}</b>
-        <span />
-      </header>
-
+    <div className={`cam-inline shot-${shot}`} aria-label={guide.title}>
       <div className="cam-stage" ref={stage.ref}>
-        {shotUrl ? (
-          <img className="cam-shot" src={shotUrl} alt="Gambar yang diambil" />
-        ) : (
-          <>
-            <video ref={video} className={guide.facing === "user" ? "mirror" : ""} autoPlay playsInline muted />
-            {stage.width > 0 && <Frame shot={shot} width={stage.width} height={stage.height} />}
-            <p className="cam-hint">{error || guide.hint}</p>
-          </>
-        )}
+        <video ref={video} className={guide.facing === "user" ? "mirror" : ""} autoPlay playsInline muted />
+        {stage.width > 0 && <Frame shot={shot} width={stage.width} height={stage.height} />}
+        <p className="cam-hint">{error || guide.hint}</p>
       </div>
-
-      <footer className="cam-bar">
-        {shotUrl ? (
-          <>
-            <button type="button" className="btn ghost dark" onClick={retake}>
-              Ambil semula
-            </button>
-            <button type="button" className="btn gold" onClick={() => blob && onCapture(blob)}>
-              <Icon name="check" size={18} /> Guna gambar
-            </button>
-          </>
-        ) : (
-          <>
-            <label className="btn ghost dark">
-              Pilih fail
-              <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onCapture(e.target.files[0])} />
-            </label>
-            <button type="button" className="shutter" onClick={take} disabled={!stream} aria-label="Ambil gambar" />
-            <span className="cam-spacer" />
-          </>
-        )}
-      </footer>
+      <div className="cam-bar">
+        <label className="btn ghost dark">
+          Pilih fail
+          <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && onCapture(e.target.files[0])} />
+        </label>
+        <button type="button" className="shutter" onClick={take} disabled={!stream || taking} aria-label="Ambil gambar" />
+        <button type="button" className="btn ghost dark" onClick={onCancel}>
+          Tutup
+        </button>
+      </div>
     </div>
   );
 }

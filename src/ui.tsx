@@ -1,5 +1,5 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { createContext, type ReactNode, useCallback, useContext, useEffect, useId, useState } from "react";
 import { tidy, upper } from "../shared/text";
 import { fileUrl, upload } from "./api";
 import Camera, { type Shot } from "./Camera";
@@ -49,13 +49,32 @@ export function Select({ label, value, onChange, options, placeholder = "Pilih" 
   );
 }
 
-export function PhotoField({ label, value, onChange, company, shot }: { label: string; value: string; onChange: (key: string) => void; company?: number | null; shot: Shot | "logo" }) {
+const CAM_OPEN = "cam-open";
+
+function useLive(live?: boolean, onLive?: (on: boolean) => void) {
+  const id = useId();
+  const [own, setOwn] = useState(false);
+  const on = live ?? own;
+  useEffect(() => {
+    if (!on) return;
+    dispatchEvent(new CustomEvent(CAM_OPEN, { detail: id }));
+    if (live !== undefined) return;
+    const close = (e: Event) => (e as CustomEvent<string>).detail !== id && setOwn(false);
+    addEventListener(CAM_OPEN, close);
+    return () => removeEventListener(CAM_OPEN, close);
+  }, [on]);
+  return [on, onLive ?? setOwn] as const;
+}
+
+type LiveProps = { live?: boolean; onLive?: (on: boolean) => void };
+
+export function PhotoField({ label, value, onChange, company, shot, live, onLive }: { label: string; value: string; onChange: (key: string) => void; company?: number | null; shot: Shot | "logo" } & LiveProps) {
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [on, setOn] = useLive(live, onLive);
   const [error, setError] = useState("");
 
   async function save(file: Blob) {
-    setOpen(false);
+    setOn(false);
     setBusy(true);
     setError("");
     try {
@@ -80,38 +99,39 @@ export function PhotoField({ label, value, onChange, company, shot }: { label: s
       )}
       {value && (
         <span className="photo-ok">
-          <Icon name="check" size={14} /> Tukar
+          <Icon name="check" size={14} /> {shot === "logo" ? "Tukar" : "Ambil semula"}
         </span>
       )}
     </span>
   );
 
   return (
-    <div className={`photo${value ? " filled" : ""}`}>
+    <div className={`photo${value ? " filled" : ""}${on && shot !== "logo" ? " live" : ""}`}>
       <span className="label">{label}</span>
       {shot === "logo" ? (
         <label>
           {body}
           <input type="file" accept="image/*" hidden onChange={(e) => e.target.files?.[0] && save(e.target.files[0])} />
         </label>
+      ) : on && !busy ? (
+        <Camera shot={shot} onCapture={save} onCancel={() => setOn(false)} />
       ) : (
-        <button type="button" className="photo-btn" onClick={() => setOpen(true)} disabled={busy}>
+        <button type="button" className="photo-btn" onClick={() => setOn(true)} disabled={busy}>
           {body}
         </button>
       )}
       {error && <small className="error">{error}</small>}
-      {open && shot !== "logo" && <Camera shot={shot} onCapture={save} onClose={() => setOpen(false)} />}
     </div>
   );
 }
 
-export function VideoField({ label, value, onChange, company, script }: { label: string; value: { video: string; still: string }; onChange: (keys: { video: string; still: string }) => void; company: number; script: string }) {
+export function VideoField({ label, value, onChange, company, script, live, onLive }: { label: string; value: { video: string; still: string }; onChange: (keys: { video: string; still: string }) => void; company: number; script: string } & LiveProps) {
   const [busy, setBusy] = useState(false);
-  const [open, setOpen] = useState(false);
+  const [on, setOn] = useLive(live, onLive);
   const [error, setError] = useState("");
 
   async function save(video: Blob, still: Blob) {
-    setOpen(false);
+    setOn(false);
     setBusy(true);
     setError("");
     try {
@@ -125,27 +145,30 @@ export function VideoField({ label, value, onChange, company, script }: { label:
   }
 
   return (
-    <div className={`photo${value.video ? " filled" : ""}`}>
+    <div className={`photo${value.video ? " filled" : ""}${on ? " live" : ""}`}>
       <span className="label">{label}</span>
-      <button type="button" className="photo-btn" onClick={() => setOpen(true)} disabled={busy}>
-        <span className="photo-box">
-          {value.still ? (
-            <img src={fileUrl(value.still)} alt={label} />
-          ) : (
-            <span className="photo-empty">
-              <Icon name="video" size={28} />
-              {busy ? "Memuat naik video…" : "Rakam video"}
-            </span>
-          )}
-          {value.video && (
-            <span className="photo-ok">
-              <Icon name="check" size={14} /> Rakam semula
-            </span>
-          )}
-        </span>
-      </button>
+      {on && !busy ? (
+        <Recorder script={script} onDone={save} onCancel={() => setOn(false)} />
+      ) : (
+        <button type="button" className="photo-btn" onClick={() => setOn(true)} disabled={busy}>
+          <span className="photo-box">
+            {value.still ? (
+              <img src={fileUrl(value.still)} alt={label} />
+            ) : (
+              <span className="photo-empty">
+                <Icon name="video" size={28} />
+                {busy ? "Memuat naik video…" : "Rakam video"}
+              </span>
+            )}
+            {value.video && (
+              <span className="photo-ok">
+                <Icon name="check" size={14} /> Rakam semula
+              </span>
+            )}
+          </span>
+        </button>
+      )}
       {error && <small className="error">{error}</small>}
-      {open && <Recorder script={script} onDone={save} onClose={() => setOpen(false)} />}
     </div>
   );
 }
