@@ -70,6 +70,7 @@ companies.delete("/demo", async (c) => {
       `DELETE FROM withdrawals WHERE ${DEMO}`,
       `DELETE FROM claims WHERE ${DEMO}`,
       `DELETE FROM profile_changes WHERE user_id IN (${DEMO_USERS})`,
+      `DELETE FROM heirs WHERE user_id IN (${DEMO_USERS})`,
       `DELETE FROM purities WHERE ${DEMO}`,
       `UPDATE branches SET partner_id = NULL WHERE ${DEMO}`,
       `DELETE FROM users WHERE ${DEMO}`,

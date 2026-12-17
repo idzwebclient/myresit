@@ -1,5 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
+import type { Heir } from "../../shared/heirs";
 import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLE_LABEL, type Role, STATES } from "../../shared/roles";
 import { api, peek, type Branch, fileUrl, type Me, type Person } from "../api";
 import { useFeature } from "../features";
@@ -23,6 +24,12 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<Person | null>(null);
+  const [heirs, setHeirs] = useState<Heir[] | null>(null);
+  const seesHeirs = ["owner", "admin", "hq"].includes(me.user.role);
+  useEffect(() => {
+    setHeirs(null);
+    if (view?.role === "agent" && seesHeirs) api<Heir[]>(`/heirs/${view.id}`).then(setHeirs);
+  }, [view?.id]);
   const [form, setForm] = useState(EMPTY);
   const [query, setQuery] = useState("");
   const [reset, setReset] = useState("");
@@ -255,6 +262,27 @@ export default function Users({ me, company }: { me: Me; company: number }) {
               </>
             )}
           </dl>
+          {heirs && (
+            <div className="heir-list">
+              <h3>Waris / penama</h3>
+              {heirs.length ? (
+                heirs.map((h, i) => (
+                  <dl key={i} className="facts">
+                    <dt>Nama</dt>
+                    <dd>{h.name}</dd>
+                    <dt>Hubungan</dt>
+                    <dd>{h.relation}</dd>
+                    <dt>No. IC</dt>
+                    <dd className="mono">{h.ic_no}</dd>
+                    <dt>Telefon</dt>
+                    <dd className="mono">{h.phone}</dd>
+                  </dl>
+                ))
+              ) : (
+                <p className="muted">Agent ini belum isi maklumat waris.</p>
+              )}
+            </div>
+          )}
           <div className="pair">
             {view.photo_key && (
               <figure>

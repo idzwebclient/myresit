@@ -10,6 +10,7 @@ import companies from "./companies";
 import customers from "./customers";
 import { needs } from "./features";
 import files from "./files";
+import heirs from "./heirs";
 import pub from "./public";
 import receipts from "./receipts";
 import reports from "./reports";
@@ -41,6 +42,7 @@ app.use("/customers/*", requireUser, needs("agent"));
 app.use("/reports/*", requireUser);
 app.use("/claims/*", requireUser);
 app.use("/changes/*", requireUser);
+app.use("/heirs/*", requireUser);
 app.route("/companies", companies);
 app.route("/branches", branches);
 app.route("/users", users);
@@ -52,6 +54,7 @@ app.route("/customers", customers);
 app.route("/reports", reports);
 app.route("/claims", claims);
 app.route("/changes", changes);
+app.route("/heirs", heirs);
 
 app.notFound((c) => c.json({ error: "Tidak dijumpai" }, 404));
 app.onError((err, c) => {

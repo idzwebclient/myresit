@@ -1,6 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type CSSProperties, useEffect, useState } from "react";
 import { CREATES, isGlobal, ROLE_LABEL } from "../../shared/roles";
+import type { Heir } from "../../shared/heirs";
 import { api, peek, type Me, type Stats } from "../api";
 import type { Page } from "../App";
 import { addDays, count, grams, rm, today } from "../format";
@@ -72,6 +73,10 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
   const selects = [showState, showBranch, showStaff].filter(Boolean).length;
   const isAgent = role === "agent";
   const agentOn = useFeature("agent");
+  const [noHeir, setNoHeir] = useState(false);
+  useEffect(() => {
+    if (isAgent) api<Heir[]>("/heirs").then((rows) => setNoHeir(!rows.length));
+  }, []);
   const t = data?.totals;
 
   const average = t && t.count ? t.paid / t.count : 0;
@@ -115,6 +120,14 @@ export default function Home({ me, company, go }: { me: Me; company: number; go:
           )
         }
       />
+
+      {noHeir && (
+        <button type="button" className="callout bad heir-nudge" onClick={() => go("profile")}>
+          <Icon name="user" size={18} />
+          <span>Anda belum isi maklumat waris. Tekan di sini untuk isi di Profil.</span>
+          <Icon name="chevron" size={18} />
+        </button>
+      )}
 
       {["partner", "manager", "staff"].includes(role) && (
         <button className="make" onClick={() => go("receipts", true)}>
