@@ -15,7 +15,7 @@ export default function Earnings({ me }: { me: Me }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const toast = useToast();
-  const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
+  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const load = () => api<Wallet>("/wallet").then(setData);
   useEffect(() => {

@@ -39,6 +39,8 @@ export type Person = {
   active: number;
 };
 
+export const SIGNED_OUT = "signed-out";
+
 export async function api<T = unknown>(path: string, init: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const res = await fetch(`/api${path}`, {
     method: init.method ?? (init.body || init.form ? "POST" : "GET"),
@@ -47,6 +49,7 @@ export async function api<T = unknown>(path: string, init: { method?: string; bo
     credentials: "same-origin",
   });
   const data = await res.json().catch(() => ({}));
+  if (res.status === 401) dispatchEvent(new Event(SIGNED_OUT));
   if (!res.ok) throw new Error(data.error ?? "Ralat rangkaian");
   return data as T;
 }

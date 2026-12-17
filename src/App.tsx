@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useRef, useState } from "react";
 import { ROLE_LABEL } from "../shared/roles";
-import { api, type Company, fileUrl, type Me, type Session } from "./api";
+import { api, type Company, fileUrl, type Me, type Session, SIGNED_OUT } from "./api";
 import { Icon, type IconName } from "./icons";
 import Branches from "./pages/Branches";
 import Claims from "./pages/Claims";
@@ -79,8 +79,16 @@ function Shell() {
   useEffect(() => {
     boot();
     const onPop = () => setPage(pageFromUrl());
+    const onSignedOut = () => {
+      setMe(null);
+      setGate("login");
+    };
     addEventListener("popstate", onPop);
-    return () => removeEventListener("popstate", onPop);
+    addEventListener(SIGNED_OUT, onSignedOut);
+    return () => {
+      removeEventListener("popstate", onPop);
+      removeEventListener(SIGNED_OUT, onSignedOut);
+    };
   }, []);
 
   function go(next: Page, fresh = false) {

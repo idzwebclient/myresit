@@ -52,6 +52,8 @@ app.notFound((c) => c.json({ error: "Tidak dijumpai" }, 404));
 app.onError((err, c) => {
   if (err instanceof HTTPException) return c.json({ error: err.message }, err.status);
   if (err instanceof SyntaxError) return c.json({ error: "Data tidak sah" }, 400);
+  if (String(err.message).includes("users_one_manager")) return c.json({ error: "Cawangan ini sudah ada manager aktif" }, 409);
+  if (String(err.message).includes("UNIQUE constraint failed")) return c.json({ error: "Data ini sudah wujud. Cuba lagi." }, 409);
   console.error(err);
   return c.json({ error: "Ralat sistem. Cuba lagi." }, 500);
 });

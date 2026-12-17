@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { type App, fail } from "./auth";
 import * as check from "./check";
+import { stored } from "./files";
 import { companyFor, receiptScope } from "./scope";
 
 const receipts = new Hono<App>();
@@ -18,6 +19,7 @@ receipts.get("/branches", async (c) => {
 });
 
 receipts.get("/customer", async (c) => {
+  if (!MAKERS.includes(c.get("user").role)) fail(403, "Tiada kebenaran");
   const company = await companyFor(c, c.req.query("company"));
   const phone = check.phone({ phone: c.req.query("phone") });
   const customer = await c.env.DB.prepare(
@@ -34,19 +36,22 @@ receipts.get("/", async (c) => {
   const user = c.get("user");
   const company = await companyFor(c, c.req.query("company"));
   const [scope, args] = receiptScope(user);
+  const term = (c.req.query("q") ?? "").trim().slice(0, 60);
+  const like = `%${term.replace(/[%_]/g, "")}%`;
+  const search = term ? "AND (r.number LIKE ? OR r.customer_name LIKE ? OR cu.phone LIKE ?)" : "";
   const { results } = await c.env.DB.prepare(
     `SELECT r.id, r.number, r.kind, r.paid_sen, r.gold_g, r.silver_g, datetime(r.created_at, '+8 hours') AS created_at,
        r.sent_customer_at, r.sent_agent_at,
-       cu.name AS customer, cu.phone, b.name AS branch, s.name AS staff, a.name AS agent
+       r.customer_name AS customer, cu.phone, b.name AS branch, s.name AS staff, a.name AS agent
      FROM receipts r
      JOIN branches b ON b.id = r.branch_id
      JOIN customers cu ON cu.id = r.customer_id
      JOIN users s ON s.id = r.staff_id
      LEFT JOIN users a ON a.id = r.agent_id
-     WHERE r.company_id = ? AND ${scope}
+     WHERE r.company_id = ? AND ${scope} ${search}
      ORDER BY r.created_at DESC LIMIT 200`,
   )
-    .bind(company, ...args)
+    .bind(company, ...args, ...(term ? [like, like, like] : []))
     .all();
   return c.json(results);
 });
@@ -96,23 +101,29 @@ receipts.post("/", async (c) => {
   const method = check.oneOf(body.method, ["tunai", "bank", "campur"] as const, "Kaedah bayaran");
   const cash = method === "tunai" ? paid : method === "bank" ? 0 : sen(body.cash);
   const transfer = paid - cash;
-  if (cash < 0 || transfer < 0) fail(400, "Jumlah tunai melebihi baki dibayar");
+  if (!Number.isFinite(cash) || cash < 0 || transfer < 0) fail(400, "Jumlah tunai tidak sah");
   const bank = transfer > 0
     ? [check.name(body, "bank_name", "Nama bank", 60), check.text(body, "bank_account", "No. akaun", 30).replace(/\s/g, ""), check.name(body, "bank_holder", "Nama pemegang akaun", 100)]
     : ["", "", ""];
 
   const keys = ["item_key", "ic_key", "video_key", "still_key"].map((k, i) => check.text(body, k, ["Gambar barang", "Gambar IC", "Video akuan", "Gambar video akuan"][i], 120));
   const transferKey = transfer > 0 ? check.text(body, "transfer_key", "Bukti bank transfer", 120) : null;
-  if ([...keys, transferKey ?? `c${company}/`].some((k) => !k.startsWith(`c${company}/`))) fail(400, "Fail bukti tidak sah");
+  const proof = [...keys, ...(transferKey ? [transferKey] : [])];
+  if (!(await stored(c.env, company, proof))) fail(400, "Fail bukti tidak sah atau belum dimuat naik");
 
   const db = c.env.DB;
-  const existing = await db.prepare("SELECT id, agent_id FROM customers WHERE company_id = ? AND phone = ?").bind(company, phone).first<{ id: number; agent_id: number | null }>();
-  const customerId = existing
-    ? (await db.prepare("UPDATE customers SET name = ?, ic_no = ?, address = ? WHERE id = ? RETURNING id").bind(name, icNo, address, existing.id).first<{ id: number }>())!.id
-    : (await db.prepare("INSERT INTO customers (company_id, phone, name, ic_no, address, created_by) VALUES (?, ?, ?, ?, ?, ?) RETURNING id").bind(company, phone, name, icNo, address, user.id).first<{ id: number }>())!.id;
+  const customer = (await db
+    .prepare(
+      `INSERT INTO customers (company_id, phone, name, ic_no, address, created_by) VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT (company_id, phone) DO UPDATE SET name = excluded.name, ic_no = excluded.ic_no, address = excluded.address
+       RETURNING id, agent_id`,
+    )
+    .bind(company, phone, name, icNo, address, user.id)
+    .first<{ id: number; agent_id: number | null }>())!;
+  const customerId = customer.id;
 
-  const agent = existing?.agent_id
-    ? await db.prepare("SELECT id, recruited_by FROM users WHERE id = ? AND role = 'agent' AND active = 1").bind(existing.agent_id).first<{ id: number; recruited_by: number | null }>()
+  const agent = customer.agent_id
+    ? await db.prepare("SELECT id, recruited_by FROM users WHERE id = ? AND role = 'agent' AND active = 1").bind(customer.agent_id).first<{ id: number; recruited_by: number | null }>()
     : null;
   const rates = (await db.prepare("SELECT rate_gold, rate_silver FROM companies WHERE id = ?").bind(company).first<{ rate_gold: number; rate_silver: number }>())!;
   const gold = total("emas");
@@ -127,14 +138,15 @@ receipts.post("/", async (c) => {
       .prepare(
         `INSERT INTO receipts (company_id, branch_id, staff_id, customer_id, agent_id, recruiter_id, kind, gold_g, silver_g,
            value_sen, redeem_sen, loan_sen, paid_sen, cash_sen, transfer_sen, bank_name, bank_account, bank_holder,
-           institution, commission_sen, override_sen, item_key, ic_key, video_key, still_key, transfer_key, note, token, number)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+           institution, commission_sen, override_sen, item_key, ic_key, video_key, still_key, transfer_key, note, token,
+           customer_name, customer_ic, customer_address, number)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
            (SELECT co.code || b.code || '-' || printf('%06d', b.receipt_seq) FROM branches b JOIN companies co ON co.id = b.company_id WHERE b.id = ?))`,
       )
       .bind(
         company, branchId, user.id, customerId, agent?.id ?? null, agent?.recruited_by ?? null, kind, gold, silver,
         value, redeem, loan, paid, cash, transfer, ...bank, kind === "pajak" ? check.name(body, "institution", "Institusi") : "", commission, override,
-        ...keys, transferKey, check.optional(body, "note"), token, branchId,
+        ...keys, transferKey, check.optional(body, "note"), token, name, icNo, address, branchId,
       ),
     ...items.map((i) =>
       db
@@ -155,7 +167,7 @@ export async function receiptDetail(db: D1Database, where: string, ...args: unkn
          datetime(r.created_at, '+8 hours') AS created_at,
          co.name AS company, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state,
-         s.name AS staff, cu.name AS customer, cu.ic_no, cu.phone, cu.address,
+         s.name AS staff, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
          a.name AS agent, a.phone AS agent_phone
        FROM receipts r
        JOIN companies co ON co.id = r.company_id

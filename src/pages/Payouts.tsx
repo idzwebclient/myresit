@@ -1,7 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useState } from "react";
 import { api, type Withdrawal } from "../api";
-import { count, rm } from "../format";
+import { count, rmSen } from "../format";
 import { Drawer, Empty, Field, PageHead, Skeleton, useToast } from "../ui";
 import { STATUS, STATUS_PILL } from "./Earnings";
 
@@ -34,7 +34,7 @@ export default function Payouts({ company }: { company: number }) {
     setError("");
     try {
       await api(`/wallet/requests/${act.w.id}`, { method: "PATCH", body: { status: act.status, reference } });
-      toast(act.status === "paid" ? `Bayaran ${rm(act.w.amount_sen)} kepada ${act.w.agent} direkod` : "Permohonan ditolak");
+      toast(act.status === "paid" ? `Bayaran ${rmSen(act.w.amount_sen)} kepada ${act.w.agent} direkod` : "Permohonan ditolak");
       setAct(null);
       load();
     } catch (e) {
@@ -46,7 +46,7 @@ export default function Payouts({ company }: { company: number }) {
 
   return (
     <section>
-      <PageHead title="Withdraw agent" subtitle={list ? `${count(pending.length)} menunggu · ${rm(pending.reduce((a, w) => a + w.amount_sen, 0))}` : "Memuatkan…"} />
+      <PageHead title="Withdraw agent" subtitle={list ? `${count(pending.length)} menunggu · ${rmSen(pending.reduce((a, w) => a + w.amount_sen, 0))}` : "Memuatkan…"} />
 
       <div className="toolbar">
         <div className="chips" role="group" aria-label="Tapis status">
@@ -93,7 +93,7 @@ export default function Payouts({ company }: { company: number }) {
                     <small className="sub">{w.bank_holder}</small>
                   </td>
                   <td className="r">
-                    <b>{rm(w.amount_sen)}</b>
+                    <b>{rmSen(w.amount_sen)}</b>
                   </td>
                   <td className="r">
                     {w.status === "pending" ? (
@@ -120,7 +120,7 @@ export default function Payouts({ company }: { company: number }) {
       )}
 
       {act && (
-        <Drawer title={act.status === "paid" ? "Rekod bayaran" : "Tolak permohonan"} subtitle={`${act.w.agent} · ${rm(act.w.amount_sen)}`} onClose={() => setAct(null)}>
+        <Drawer title={act.status === "paid" ? "Rekod bayaran" : "Tolak permohonan"} subtitle={`${act.w.agent} · ${rmSen(act.w.amount_sen)}`} onClose={() => setAct(null)}>
           <div className="steps">
             <div className="steps-body">
               <dl className="facts">
@@ -132,7 +132,7 @@ export default function Payouts({ company }: { company: number }) {
                 <dd>{act.w.bank_holder}</dd>
                 <dt>Jumlah</dt>
                 <dd>
-                  <b>{rm(act.w.amount_sen)}</b>
+                  <b>{rmSen(act.w.amount_sen)}</b>
                 </dd>
               </dl>
               <Field

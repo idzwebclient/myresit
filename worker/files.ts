@@ -30,6 +30,12 @@ files.post("/", requireUser, async (c) => {
   return c.json({ key });
 });
 
+export async function stored(env: Env, company: number, keys: string[]) {
+  if (keys.some((k) => !new RegExp(`^c${company}/[0-9a-f-]{36}$`).test(k))) return false;
+  const found = await Promise.all(keys.map((k) => env.FILES.head(k)));
+  return found.every(Boolean);
+}
+
 files.get("/logo/:name", async (c) => serve(c.env, `logo/${c.req.param("name")}`, c.req.raw));
 
 files.get("/:folder/:name", requireUser, async (c) => {

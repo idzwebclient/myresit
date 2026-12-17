@@ -59,7 +59,7 @@ reports.get("/receipts", async (c) => {
          datetime(r.created_at, '+8 hours') AS created_at,
          co.name AS company, co.code AS company_code, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state, p.name AS partner,
-         s.name AS staff, cu.name AS customer, cu.ic_no, cu.phone, cu.address,
+         s.name AS staff, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
          a.name AS agent, a.phone AS agent_phone, rc.name AS recruiter
        FROM receipts r
        JOIN companies co ON co.id = r.company_id
@@ -115,10 +115,11 @@ reports.get("/claims", async (c) => {
      JOIN users u ON u.id = cl.user_id
      LEFT JOIN branches b ON b.id = cl.branch_id
      LEFT JOIN users d ON d.id = cl.decided_by
-     WHERE ${where} ORDER BY cl.claim_date, cl.id LIMIT ${LIMIT}`,
+     WHERE ${where} ORDER BY cl.claim_date, cl.id LIMIT ${LIMIT + 1}`,
   )
     .bind(...args)
     .all();
+  if (results.length > LIMIT) fail(400, `Terlalu banyak tuntutan. Kecilkan tempoh atau tambah penapis (maksimum ${LIMIT}).`);
   return c.json(results);
 });
 

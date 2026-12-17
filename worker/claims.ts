@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { CLAIM_CATEGORIES, CLAIMERS } from "../shared/claims";
 import { type App, fail, type User } from "./auth";
 import * as check from "./check";
+import { stored } from "./files";
 
 const claims = new Hono<App>();
 
@@ -59,7 +60,7 @@ claims.post("/", async (c) => {
   if (!(amount > 0 && amount <= 1_000_000)) fail(400, "Jumlah kos tidak sah");
   const purpose = check.text(body, "purpose", "Tujuan", 200);
   const receipt = check.text(body, "receipt_key", "Gambar resit kos", 120);
-  if (!receipt.startsWith(`c${user.company_id}/`)) fail(400, "Fail resit tidak sah");
+  if (!(await stored(c.env, user.company_id!, [receipt]))) fail(400, "Fail resit tidak sah atau belum dimuat naik");
 
   let branch = user.branch_id;
   if (user.role === "partner") {

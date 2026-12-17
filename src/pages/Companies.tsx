@@ -13,7 +13,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
   const [busy, setBusy] = useState(false);
   const [form, setForm] = useState(EMPTY);
   const toast = useToast();
-  const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
+  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   async function save() {
     await api("/companies", { body: form });

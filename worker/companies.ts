@@ -12,8 +12,14 @@ const fields = (body: Record<string, unknown>) => [
   upper(check.optional(body, "ssm", 40)),
   check.nameOptional(body, "address"),
   check.optional(body, "phone", 30),
-  check.optional(body, "logo_key", 120) || null,
+  logoKey(body),
 ];
+
+function logoKey(body: Record<string, unknown>) {
+  const key = check.optional(body, "logo_key", 120);
+  if (key && !/^logo\/[0-9a-f-]{36}$/.test(key)) fail(400, "Logo tidak sah");
+  return key || null;
+}
 
 companies.get("/", async (c) => {
   const user = c.get("user");

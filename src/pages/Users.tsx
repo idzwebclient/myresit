@@ -25,7 +25,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState<Role | "">("");
   const toast = useToast();
-  const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
+  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   const actor = me.user.role;
   const isAgent = actor === "agent";

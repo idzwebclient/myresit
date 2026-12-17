@@ -23,13 +23,28 @@ session.post("/setup", async (c) => {
   return c.json({ ok: true });
 });
 
+const MAX_FAILS = 5;
+
 session.post("/login", async (c) => {
   const body = await check.body(c);
-  const user = await c.env.DB.prepare("SELECT id, password_hash FROM users WHERE phone = ? AND active = 1")
-    .bind(check.phone(body))
-    .first<{ id: number; password_hash: string }>();
+  const phone = check.phone(body);
+  const db = c.env.DB;
+  const fails = await db.prepare("SELECT COUNT(*) AS n FROM login_failures WHERE phone = ? AND at > datetime('now', '-15 minutes')").bind(phone).first<{ n: number }>();
+  if (fails!.n >= MAX_FAILS) fail(429, "Terlalu banyak cubaan salah. Cuba lagi selepas 15 minit atau minta reset kata laluan.");
+  const user = await db
+    .prepare("SELECT u.id, u.password_hash, u.company_id, co.active AS company_active FROM users u LEFT JOIN companies co ON co.id = u.company_id WHERE u.phone = ? AND u.active = 1")
+    .bind(phone)
+    .first<{ id: number; password_hash: string; company_id: number | null; company_active: number | null }>();
   const ok = user && (await checkPassword(String(body.password ?? ""), user.password_hash));
-  if (!ok) fail(400, "No. telefon atau kata laluan salah");
+  if (!ok) {
+    await db.prepare("INSERT INTO login_failures (phone) VALUES (?)").bind(phone).run();
+    fail(400, "No. telefon atau kata laluan salah");
+  }
+  if (user.company_id && !user.company_active) fail(403, "Syarikat anda sedang digantung. Hubungi pihak pengurusan.");
+  await db.batch([
+    db.prepare("DELETE FROM login_failures WHERE phone = ? OR at < datetime('now', '-1 day')").bind(phone),
+    db.prepare("DELETE FROM sessions WHERE expires_at < ?").bind(new Date().toISOString()),
+  ]);
   await startSession(c, user.id);
   return c.json({ ok: true });
 });

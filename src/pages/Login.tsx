@@ -8,7 +8,7 @@ export default function Login({ setup, onDone }: { setup: boolean; onDone: () =>
   const [form, setForm] = useState({ key: "", name: "", ic_no: "", phone: "", password: "" });
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
+  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
 
   async function submit(e: FormEvent) {
     e.preventDefault();

@@ -17,7 +17,7 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
   const [draft, setDraft] = useState({ name: "", address: "", phone: "", active: true });
   const [busy, setBusy] = useState(false);
   const toast = useToast();
-  const set = (key: keyof typeof form) => (value: string) => setForm({ ...form, [key]: value });
+  const set = (key: keyof typeof form) => (value: string) => setForm((f) => ({ ...f, [key]: value }));
   const isPartner = me.user.role === "partner";
   const canAdd = ["owner", "hq", "partner"].includes(me.user.role);
   const canEdit = ["owner", "hq"].includes(me.user.role);

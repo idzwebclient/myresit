@@ -1,5 +1,5 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, fileUrl, type Me, type Purity, type ReceiptDetail, type ReceiptRow, type Settings } from "../api";
 import { count, grams, rm, rmSen } from "../format";
 import { Icon } from "../icons";
@@ -61,27 +61,46 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const canMake = MAKERS.includes(me.user.role);
   const canSend = me.user.role !== "agent";
 
-  const load = () => api<ReceiptRow[]>(`/receipts?company=${company}`).then(setList);
+  const load = (term = "") => api<ReceiptRow[]>(`/receipts?company=${company}&q=${encodeURIComponent(term)}`).then(setList);
 
   useEffect(() => {
-    load();
     if (canMake) {
       api<typeof branches>(`/receipts/branches?company=${company}`).then(setBranches);
       api<Settings>(`/settings?company=${company}`).then((s) => setPurities(s.purities));
     }
   }, [company]);
 
+  useEffect(() => {
+    const term = query.trim();
+    let live = true;
+    const timer = setTimeout(() => api<ReceiptRow[]>(`/receipts?company=${company}&q=${encodeURIComponent(term)}`).then((data) => live && setList(data)), term ? 350 : 0);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [query, company]);
+
   const phone = form.phone.replace(/\D/g, "");
+  const filled = useRef("");
   useEffect(() => {
     setAgent(null);
-    if (!/^01\d{8,9}$/.test(phone)) return;
+    if (filled.current && filled.current !== phone) {
+      filled.current = "";
+      setForm((f) => ({ ...f, name: "", ic_no: "", address: "" }));
+    }
+    if (!/^01\d{8,9}$/.test(phone) || !canMake) return;
+    let live = true;
     const timer = setTimeout(async () => {
       const found = await api<{ name: string; ic_no: string; address: string; agent_name: string | null } | null>(`/receipts/customer?company=${company}&phone=${phone}`);
-      if (!found) return;
+      if (!found || !live) return;
       setAgent(found.agent_name);
-      setForm((f) => ({ ...f, name: f.name || found.name, ic_no: f.ic_no || found.ic_no, address: f.address || found.address }));
+      filled.current = phone;
+      setForm((f) => ({ ...f, name: found.name || f.name, ic_no: found.ic_no || f.ic_no, address: found.address || f.address }));
     }, 300);
-    return () => clearTimeout(timer);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [phone]);
 
   const setItem = (index: number, patch: Partial<Item>) => setForm((f) => ({ ...f, items: f.items.map((it, i) => (i === index ? { ...it, ...patch } : it)) }));
@@ -102,7 +121,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     (transfer === 0 || (!!form.bank_name.trim() && !!form.bank_account.trim() && !!form.bank_holder.trim()));
   const proofReady = !!form.item_key && !!form.ic_key && !!form.video_key && !!form.still_key && (transfer === 0 || !!form.transfer_key);
 
-  const script = `Saya, ${form.name || "(nama)"}, No. IC ${form.ic_no || "(IC)"}, mengaku barang ini milik saya yang sah dan bukan barang curi. Saya bersetuju menjual barang ini dengan harga ${rm(value)}${redeem ? `, termasuk tebus surat pajak ${rm(redeem)}` : ""}.`;
+  const script = `Saya, ${form.name || "(nama)"}, No. IC ${form.ic_no || "(IC)"}, mengaku barang ini milik saya yang sah dan bukan barang curi. Saya bersetuju menjual barang ini dengan harga ${rmSen(value)}${redeem ? `, termasuk tebus surat pajak ${rmSen(redeem)}` : ""}.`;
 
   async function save() {
     const { phone: _, name, ic_no, address, items, transfer_key, ...rest } = form;
@@ -113,13 +132,12 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     setOpen(false);
     setViewId(made.id);
     setForm({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
-    load();
+    load(query.trim());
   }
 
-  const q = query.trim().toLowerCase();
   const pending = (r: ReceiptRow) => !r.sent_customer_at || (!!r.agent && !r.sent_agent_at);
   const waiting = (list ?? []).filter(pending).length;
-  const rows = (list ?? []).filter((r) => (!unsent || pending(r)) && (!q || `${r.number} ${r.customer} ${r.phone}`.toLowerCase().includes(q)));
+  const rows = (list ?? []).filter((r) => !unsent || pending(r));
 
   return (
     <section>
@@ -356,7 +374,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     />
                     {transfer > 0 && (
                       <PhotoField
-                        label={`Bukti bank transfer ${rm(transfer)} (simpanan sahaja, tidak dalam resit)`}
+                        label={`Bukti bank transfer ${rmSen(transfer)} (simpanan sahaja, tidak dalam resit)`}
                         value={form.transfer_key}
                         onChange={set("transfer_key")}
                         company={company}
@@ -426,7 +444,7 @@ function ReceiptSheet({ id, canSend, onClose, onSent }: { id: number; canSend: b
           {canSend && r.transfer_key && (
             <details className="play no-print">
               <summary>
-                <Icon name="receipt" size={18} /> Bukti bank transfer {rm(r.transfer_sen)}
+                <Icon name="receipt" size={18} /> Bukti bank transfer {rmSen(r.transfer_sen)}
               </summary>
               <img src={fileUrl(r.transfer_key)} alt="Bukti bank transfer" />
             </details>

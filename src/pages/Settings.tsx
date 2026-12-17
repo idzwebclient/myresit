@@ -11,6 +11,7 @@ const METALS = [
 ] as const;
 
 type Row = { percent: string; adjust: string };
+type Part = "all" | "emas" | "perak" | "rates" | "added";
 
 function Unit({ label, unit, value, onChange, changed }: { label: string; unit: string; value: string; onChange: (v: string) => void; changed?: boolean }) {
   return (
@@ -46,26 +47,28 @@ export default function Settings({ company }: { company: number }) {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
-  async function load() {
+  async function load(part: Part = "all") {
     const next = await api<Data>(`/settings?company=${company}`);
+    const fresh = (p: Purity) => part === "all" || part === p.metal;
+    const row = (p: Purity) => ({ percent: String(p.percent), adjust: String(p.adjust_sen / 100) });
     setData(next);
-    setEdit(Object.fromEntries(next.purities.map((p) => [p.id, { percent: String(p.percent), adjust: String(p.adjust_sen / 100) }])));
-    setUpah(String(next.gold_upah_sen / 100));
-    setRates({ rate_gold: String(next.rate_gold / 100), rate_silver: String(next.rate_silver / 100) });
-    setRemoved([]);
-    api<Prices>("/settings/prices").then(setPrices, () => setPrices(null));
+    setEdit((old) => Object.fromEntries(next.purities.map((p) => [p.id, !fresh(p) && old[p.id] ? old[p.id] : row(p)])));
+    if (part === "all" || part === "emas") setUpah(String(next.gold_upah_sen / 100));
+    if (part === "all" || part === "rates") setRates({ rate_gold: String(next.rate_gold / 100), rate_silver: String(next.rate_silver / 100) });
+    setRemoved((r) => (part === "all" ? [] : r.filter((id) => next.purities.some((p) => p.id === id && !fresh(p)))));
+    if (part === "all") api<Prices>("/settings/prices").then(setPrices, () => setPrices(null));
   }
 
   useEffect(() => {
     load();
   }, [company]);
 
-  async function run(task: () => Promise<unknown>, message: string) {
+  async function run(task: () => Promise<unknown>, message: string, part: Part) {
     setBusy(true);
     try {
       await task();
       toast(message);
-      await load();
+      await load(part);
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -98,7 +101,7 @@ export default function Settings({ company }: { company: number }) {
         else if (rowChanged(p)) await api(`/settings/purities/${p.id}`, { method: "PATCH", body: edit[p.id] });
       }
       if (metal === "emas" && upahChanged) await api("/settings/upah", { method: "PATCH", body: { upah } });
-    }, `Tetapan ${label.toLowerCase()} disimpan`);
+    }, `Tetapan ${label.toLowerCase()} disimpan`, metal);
 
   const resetMetal = (metal: "emas" | "perak") => {
     const list = data!.purities.filter((p) => p.metal === metal);
@@ -107,13 +110,13 @@ export default function Settings({ company }: { company: number }) {
     if (metal === "emas") setUpah(String(data!.gold_upah_sen / 100));
   };
 
-  const saveRates = () => run(() => api("/settings/rates", { method: "PATCH", body: rates }), "Komisen disimpan");
+  const saveRates = () => run(() => api("/settings/rates", { method: "PATCH", body: rates }), "Komisen disimpan", "rates");
 
   const add = (metal: "emas" | "perak") =>
     run(async () => {
       await api("/settings/purities", { body: { metal, name: draft[metal] } });
       setDraft((d) => ({ ...d, [metal]: "" }));
-    }, `Mutu ${draft[metal]} ditambah`);
+    }, `Mutu ${draft[metal]} ditambah`, "added");
 
   const toggleRemove = (p: Purity) => setRemoved((r) => (r.includes(p.id) ? r.filter((id) => id !== p.id) : [...r, p.id]));
 

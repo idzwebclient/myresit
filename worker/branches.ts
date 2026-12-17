@@ -42,6 +42,10 @@ branches.post("/", async (c) => {
   if (await c.env.DB.prepare("SELECT 1 FROM branches WHERE company_id = ? AND code = ?").bind(company, code).first()) {
     fail(409, "Kod cawangan sudah digunakan");
   }
+  const prefix = await c.env.DB.prepare("SELECT co.code || ? AS full FROM companies co WHERE co.id = ?").bind(code, company).first<{ full: string }>();
+  if (await c.env.DB.prepare("SELECT 1 FROM branches b JOIN companies co ON co.id = b.company_id WHERE co.code || b.code = ?").bind(prefix!.full).first()) {
+    fail(409, "Kod ini akan menghasilkan no. resit yang sama dengan syarikat lain. Pilih kod cawangan lain.");
+  }
   const row = await c.env.DB.prepare(
     "INSERT INTO branches (company_id, partner_id, name, code, state, address, phone) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
   )

@@ -45,15 +45,30 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
   const set = (patch: Partial<typeof f>) => setF((old) => ({ ...old, ...patch }));
 
   useEffect(() => {
-    api<Option>(`/reports/options?company=${f.company}`).then(setOptions);
+    let live = true;
+    api<Option>(`/reports/options?company=${f.company}`).then((data) => live && setOptions(data));
+    return () => {
+      live = false;
+    };
   }, [f.company]);
 
   useEffect(() => {
     setRows(null);
     setError("");
+    let live = true;
     const query = new URLSearchParams(Object.entries(f).filter(([, v]) => v)).toString();
-    const timer = setTimeout(() => api<ReportRow[]>(`/reports/receipts?${query}`).then(setRows, (e: Error) => setError(e.message)), 250);
-    return () => clearTimeout(timer);
+    const timer = setTimeout(
+      () =>
+        api<ReportRow[]>(`/reports/receipts?${query}`).then(
+          (data) => live && setRows(data),
+          (e: Error) => live && setError(e.message),
+        ),
+      250,
+    );
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
   }, [f]);
 
   useEffect(() => {
@@ -126,8 +141,9 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
   async function runBackup() {
     setProgress(0);
     try {
-      save(await backup(list, video, owner && !f.company, setProgress), `${fileBase}.zip`);
-      toast("Backup siap dimuat turun");
+      const { blob, missing } = await backup(list, video, owner && !f.company, setProgress);
+      save(blob, `${fileBase}.zip`);
+      toast(missing ? `Backup dimuat turun tetapi ${missing} fail gagal. Senarai ada dalam ZIP. Cuba backup semula.` : "Backup siap dimuat turun");
     } catch (e) {
       toast((e as Error).message);
     } finally {
@@ -217,6 +233,11 @@ export default function Reports({ me, companies }: { me: Me; companies: Company[
       ) : !rows.length ? (
         <div className="card">
           <Empty icon="receipt" title="Tiada resit" text="Tiada resit untuk penapis ini. Cuba tukar tarikh atau penapis." />
+          <div className="export-actions">
+            <button type="button" className="btn ghost" onClick={claimsFile}>
+              <Icon name="wallet" size={18} /> CSV tuntutan kos
+            </button>
+          </div>
         </div>
       ) : (
         <>

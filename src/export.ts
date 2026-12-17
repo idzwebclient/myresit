@@ -152,7 +152,16 @@ function details(r: ReportRow) {
 export const estimateMb = (rows: ReportRow[], video: boolean) =>
   Math.max(1, Math.round(rows.reduce((mb, r) => mb + 0.75 + (r.transfer_key ? 0.25 : 0) + (video && r.video_key ? 3 : 0), 0)));
 
+const fetchFile = async (key: string) => {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const res = await fetch(fileUrl(key)).catch(() => null);
+    if (res?.ok) return res;
+  }
+  return null;
+};
+
 export async function backup(rows: ReportRow[], video: boolean, allCompanies: boolean, onProgress: (done: number) => void) {
+  const missing: string[] = [];
   async function* entries() {
     yield { name: "senarai-resit.csv", input: toCsv(rows) };
     for (const [n, r] of rows.entries()) {
@@ -167,13 +176,18 @@ export async function backup(rows: ReportRow[], video: boolean, allCompanies: bo
       ];
       for (const [label, key] of media) {
         if (!key) continue;
-        const res = await fetch(fileUrl(key));
-        if (!res.ok) continue;
+        const res = await fetchFile(key);
+        if (!res) {
+          missing.push(`${folder}/${label}`);
+          continue;
+        }
         const ext = EXT[(res.headers.get("content-type") ?? "").split(";")[0]] ?? "bin";
         yield { name: `${folder}/${label}.${ext}`, input: res };
       }
       onProgress(n + 1);
     }
+    if (missing.length) yield { name: "FAIL-TIDAK-DAPAT-DIMUAT-TURUN.txt", input: missing.join("\r\n") };
   }
-  return downloadZip(entries()).blob();
+  const blob = await downloadZip(entries()).blob();
+  return { blob, missing: missing.length };
 }
