@@ -20,6 +20,7 @@ const METHODS: { value: Method; label: string }[] = [
 ];
 
 const OTHER = "Lain-lain";
+const newToken = () => crypto.randomUUID().replaceAll("-", "");
 const newItem = (): Item => ({ metal: "emas", purity: "", remark: "", weight_g: "", amount: "" });
 const EMPTY = {
   kind: "beli" as "beli" | "pajak",
@@ -53,7 +54,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
   const [purities, setPurities] = useState<Purity[]>([]);
   const [branches, setBranches] = useState<{ id: number; name: string; state: string }[]>([]);
   const [open, setOpen] = useState(start);
-  const [form, setForm] = useState({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
+  const [form, setForm] = useState(() => ({ ...EMPTY, token: newToken(), branch_id: String(me.user.branch_id ?? "") }));
   const [agent, setAgent] = useState<string | null>(null);
   const [repeat, setRepeat] = useState<{ visits: number; last_visit: string | null } | null>(null);
   const [query, setQuery] = useState("");
@@ -137,7 +138,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
     toast(made.new_agent ? "Resit disimpan dan customer kini didaftar sebagai agent. Hantar ke WhatsApp sekarang." : "Resit berjaya disimpan. Hantar ke WhatsApp sekarang.");
     setOpen(false);
     setViewId(made.id);
-    setForm({ ...EMPTY, branch_id: String(me.user.branch_id ?? "") });
+    setForm({ ...EMPTY, token: newToken(), branch_id: String(me.user.branch_id ?? "") });
     load(query.trim());
   }
 

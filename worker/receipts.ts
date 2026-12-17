@@ -73,6 +73,10 @@ receipts.post("/", async (c) => {
   if (!MAKERS.includes(user.role)) fail(403, "Peranan anda tidak boleh buat resit");
   const body = await check.body(c);
   const company = user.company_id!;
+  const token = typeof body.token === "string" && /^[a-f0-9]{32}$/.test(body.token) ? body.token : crypto.randomUUID().replaceAll("-", "");
+  const saved = () => c.env.DB.prepare("SELECT id FROM receipts WHERE token = ? AND company_id = ? AND staff_id = ?").bind(token, company, user.id).first<{ id: number }>();
+  const earlier = await saved();
+  if (earlier) return c.json({ id: earlier.id, new_agent: false });
   const kind = check.oneOf(body.kind, ["beli", "pajak"] as const, "Jenis resit");
 
   const branchId = check.id(body, "branch_id");
@@ -145,9 +149,8 @@ receipts.post("/", async (c) => {
   const silver = total("perak");
   const commission = agent ? Math.round(gold * rates.rate_gold + silver * rates.rate_silver) : 0;
   const override = agent?.recruited_by ? commission : 0;
-  const token = crypto.randomUUID().replaceAll("-", "");
 
-  await db.batch([
+  const write = db.batch([
     db.prepare("UPDATE branches SET receipt_seq = receipt_seq + 1 WHERE id = ?").bind(branchId),
     db
       .prepare(
@@ -169,6 +172,13 @@ receipts.post("/", async (c) => {
         .bind(token, i.metal, i.purity, i.weight, 0, i.amount),
     ),
   ]);
+  try {
+    await write;
+  } catch (err) {
+    const twin = String((err as Error).message).includes("UNIQUE") ? await saved() : null;
+    if (twin) return c.json({ id: twin.id, new_agent: false });
+    throw err;
+  }
 
   const made = (await db.prepare("SELECT id FROM receipts WHERE token = ?").bind(token).first<{ id: number }>())!;
   const joined = (await enabled(db, company, "agent")) && (await enrol(db, { company, branchId, phone, name, icNo, recruiter: agent?.id ?? null, photo: keys[3], ic: keys[1], by: user.id }));
