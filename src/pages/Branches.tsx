@@ -5,7 +5,7 @@ import { api, type Branch, type Me, type Person } from "../api";
 import { Icon } from "../icons";
 import { Drawer, Empty, Field, PageHead, Search, Select, Skeleton, Steps, useToast } from "../ui";
 
-const EMPTY = { name: "", code: "", state: "", partner_id: "", address: "", phone: "" };
+const EMPTY = { name: "", state: "", partner_id: "", address: "", phone: "" };
 
 export default function Branches({ me, company }: { me: Me; company: number }) {
   const [list, setList] = useState<Branch[] | null>(null);
@@ -156,11 +156,10 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
             steps={[
               {
                 title: "Maklumat",
-                ready: !!form.name && !!form.code,
+                ready: !!form.name.trim(),
                 body: (
                   <>
-                    <Field caps="title" label="Nama cawangan" value={form.name} onChange={set("name")} placeholder="Qudani Jewels - Alor Setar" />
-                    <Field label="Kod cawangan" value={form.code} onChange={(v) => set("code")(v.toUpperCase().slice(0, 4))} placeholder="AS" hint="1-4 huruf. Jadi sebahagian nombor resit, contoh QJAS-000001" />
+                    <Field caps="title" label="Nama cawangan" value={form.name} onChange={set("name")} placeholder="Qudani Jewels - Alor Setar" hint="Kod 4 huruf dijana automatik dari nama tempat, contoh ALSE" />
                   </>
                 ),
               },

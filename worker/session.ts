@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { type App, checkPassword, currentUser, endSession, fail, hashPassword, requireUser, startSession } from "./auth";
 import { readFeatures } from "../shared/features";
+import { makeCode } from "../shared/codes";
 import * as check from "./check";
 import { hasSql } from "./features";
 
@@ -16,10 +17,11 @@ session.post("/setup", async (c) => {
   const body = await check.body(c);
   if (!c.env.SETUP_KEY || body.key !== c.env.SETUP_KEY) fail(403, "Kunci setup salah");
   if (await c.env.DB.prepare("SELECT 1 FROM users WHERE role = 'owner' LIMIT 1").first()) fail(409, "Owner sudah wujud");
+  const name = check.name(body, "name", "Nama");
   const row = await c.env.DB.prepare(
-    "INSERT INTO users (role, name, ic_no, phone, password_hash) VALUES ('owner', ?, ?, ?, ?) RETURNING id",
+    "INSERT INTO users (role, code, name, ic_no, phone, password_hash) VALUES ('owner', ?, ?, ?, ?, ?) RETURNING id",
   )
-    .bind(check.name(body, "name", "Nama"), check.ic(body), check.phone(body), await hashPassword(check.password(body)))
+    .bind(makeCode(name, []), name, check.ic(body), check.phone(body), await hashPassword(check.password(body)))
     .first<{ id: number }>();
   await startSession(c, row!.id);
   return c.json({ ok: true });

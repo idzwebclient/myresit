@@ -162,6 +162,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
                       <Avatar name={p.name} src={p.photo_key} />
                       <span>
                         <b>{p.name}</b>
+                        {p.code && <small className="mono">{p.code}</small>}
                         <small className="show-sm">{place(p)}</small>
                       </span>
                     </span>
@@ -191,6 +192,10 @@ export default function Users({ me, company }: { me: Me; company: number }) {
           onClose={() => setView(null)}
         >
           <dl className="facts">
+            <dt>Kod</dt>
+            <dd>
+              <span className="code">{view.code ?? "—"}</span>
+            </dd>
             <dt>No. IC</dt>
             <dd className="mono">{view.ic_no}</dd>
             <dt>Telefon</dt>

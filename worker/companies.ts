@@ -3,6 +3,7 @@ import { Hono } from "hono";
 import { type App, fail } from "./auth";
 import { upper } from "../shared/text";
 import { FEATURES, readFeatures } from "../shared/features";
+import { companyCode } from "../shared/codes";
 import * as check from "./check";
 import { DEFAULT_PURITIES } from "./settings";
 
@@ -37,8 +38,8 @@ companies.get("/", async (c) => {
 companies.post("/", async (c) => {
   if (c.get("user").role !== "owner") fail(403, "Hanya Owner boleh tambah syarikat");
   const body = await check.body(c);
-  const code = check.code(body, "code", "Kod syarikat", 2, 4);
-  if (await c.env.DB.prepare("SELECT 1 FROM companies WHERE code = ?").bind(code).first()) fail(409, "Kod syarikat sudah digunakan");
+  const { results: taken } = await c.env.DB.prepare("SELECT code FROM companies").all<{ code: string }>();
+  const code = companyCode(check.name(body, "name", "Nama syarikat"), taken.map((t) => t.code));
   const row = await c.env.DB.prepare(
     "INSERT INTO companies (name, ssm, address, phone, logo_key, code, features) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
   )

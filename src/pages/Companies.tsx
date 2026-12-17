@@ -6,7 +6,7 @@ import FeatureSwitches from "../FeatureSwitches";
 import { Icon } from "../icons";
 import { Drawer, Empty, Field, PageHead, PhotoField, Steps, useToast } from "../ui";
 
-const EMPTY = { name: "", code: "", ssm: "", address: "", phone: "", logo_key: "", features: [] as Feature[] };
+const EMPTY = { name: "", ssm: "", address: "", phone: "", logo_key: "", features: [] as Feature[] };
 const same = (a: Feature[], b: Feature[]) => a.length === b.length && a.every((k) => b.includes(k));
 
 export default function Companies({ list, reload, owner }: { list: Company[]; reload: () => void; owner: boolean }) {
@@ -111,7 +111,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
       )}
 
       {edit && (
-        <Drawer title="Ubah syarikat" subtitle={`Kod resit ${edit.code} (tidak boleh diubah)`} onClose={() => setEdit(null)}>
+        <Drawer title="Ubah syarikat" subtitle={`Kod ${edit.code} (automatik, tidak boleh diubah)`} onClose={() => setEdit(null)}>
           <div className="steps">
             <div className="steps-body">
               <Field caps="title" label="Nama syarikat" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
@@ -147,11 +147,10 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
             steps={[
               {
                 title: "Maklumat",
-                ready: !!form.name && form.code.length >= 2,
+                ready: !!form.name.trim(),
                 body: (
                   <>
-                    <Field caps="title" label="Nama syarikat" value={form.name} onChange={set("name")} placeholder="Qudani Jewels" />
-                    <Field label="Kod resit" value={form.code} onChange={(v) => set("code")(v.toUpperCase().slice(0, 4))} placeholder="QJ" hint="2-4 huruf, unik bagi setiap syarikat" />
+                    <Field caps="title" label="Nama syarikat" value={form.name} onChange={set("name")} placeholder="Qudani Jewels" hint="Kod resit dijana automatik dari huruf awal nama, contoh Qudani Jewels jadi QJ" />
                     <Field caps="upper" label="No. SSM" value={form.ssm} onChange={set("ssm")} />
                   </>
                 ),

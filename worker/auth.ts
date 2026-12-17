@@ -7,6 +7,7 @@ import { hasSql } from "./features";
 
 export type User = {
   id: number;
+  code: string | null;
   company_id: number | null;
   role: Role;
   name: string;
@@ -67,7 +68,7 @@ export async function currentUser(c: Context<App>) {
   const token = getCookie(c, COOKIE);
   if (!token) return null;
   return c.env.DB.prepare(
-    `SELECT u.id, u.company_id, u.role, u.name, u.phone, u.state, u.branch_id
+    `SELECT u.id, u.code, u.company_id, u.role, u.name, u.phone, u.state, u.branch_id
      FROM sessions s JOIN users u ON u.id = s.user_id
      LEFT JOIN companies co ON co.id = u.company_id
      WHERE s.token_hash = ? AND s.expires_at > ? AND u.active = 1 AND (u.company_id IS NULL OR co.active = 1)

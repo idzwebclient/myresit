@@ -45,12 +45,6 @@ export function password(body: Body, key = "password") {
   return value;
 }
 
-export function code(body: Body, key: string, label: string, min: number, max: number) {
-  const value = text(body, key, label).toUpperCase();
-  if (!new RegExp(`^[A-Z0-9]{${min},${max}}$`).test(value)) fail(400, `${label} mesti ${min}-${max} huruf/nombor`);
-  return value;
-}
-
 export function id(body: Body, key: string) {
   const value = Number(body[key]);
   return Number.isInteger(value) && value > 0 ? value : null;

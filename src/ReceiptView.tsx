@@ -68,7 +68,10 @@ export default function ReceiptView({ r, media }: { r: ReceiptDetail; media: (ki
           </div>
           <div>
             <dt>Diuruskan oleh</dt>
-            <dd>{r.staff}</dd>
+            <dd>
+              {r.staff}
+              {r.staff_code && <span className="mono"> ({r.staff_code})</span>}
+            </dd>
           </div>
         </dl>
 

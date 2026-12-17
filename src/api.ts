@@ -5,7 +5,7 @@ import type { Role } from "../shared/roles";
 export type Session = Omit<Me, "user"> & { user: Me["user"] | null };
 
 export type Me = {
-  user: { id: number; company_id: number | null; role: Role; name: string; phone: string; state: string | null; branch_id: number | null };
+  user: { id: number; code: string | null; company_id: number | null; role: Role; name: string; phone: string; state: string | null; branch_id: number | null };
   company: { id: number; name: string; code: string; logo_key: string | null; features: Feature[] } | null;
   branch: { id: number; name: string; code: string } | null;
 };
@@ -27,6 +27,7 @@ export type Branch = {
 
 export type Person = {
   id: number;
+  code: string | null;
   role: Role;
   name: string;
   ic_no: string;
@@ -77,6 +78,7 @@ export type ReceiptRow = {
   phone: string;
   branch: string;
   staff: string;
+  staff_code: string | null;
   agent: string | null;
   sent_customer_at: string | null;
   sent_agent_at: string | null;
@@ -120,6 +122,7 @@ export type ReceiptDetail = {
   branch_phone: string;
   state: string;
   staff: string;
+  staff_code: string | null;
   customer: string;
   ic_no: string;
   phone: string;

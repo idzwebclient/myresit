@@ -59,7 +59,7 @@ reports.get("/receipts", async (c) => {
          datetime(r.created_at, '+8 hours') AS created_at,
          co.name AS company, co.code AS company_code, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state, p.name AS partner,
-         s.name AS staff, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
+         s.name AS staff, s.code AS staff_code, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
          a.name AS agent, a.phone AS agent_phone, rc.name AS recruiter
        FROM receipts r
        JOIN companies co ON co.id = r.company_id

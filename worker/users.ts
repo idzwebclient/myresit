@@ -1,5 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { type Context, Hono } from "hono";
+import { makeCode } from "../shared/codes";
 import { CREATES, NEEDS_BRANCH, NEEDS_STATE, ROLES, STATES } from "../shared/roles";
 import { type App, fail, hashPassword } from "./auth";
 import * as check from "./check";
@@ -8,7 +9,7 @@ import { companyFor } from "./scope";
 
 const users = new Hono<App>();
 
-const COLUMNS = `u.id, u.role, u.name, u.ic_no, u.phone, u.state, u.branch_id, u.photo_key, u.ic_key, u.active,
+const COLUMNS = `u.id, u.code, u.role, u.name, u.ic_no, u.phone, u.state, u.branch_id, u.photo_key, u.ic_key, u.active,
   u.created_at, b.name AS branch_name, r.name AS recruiter_name`;
 
 users.get("/", async (c) => {
@@ -82,11 +83,13 @@ users.post("/", async (c) => {
 
   if (await c.env.DB.prepare("SELECT 1 FROM users WHERE phone = ?").bind(phone).first()) fail(409, "No. telefon sudah didaftarkan");
 
+  const { results: taken } = await c.env.DB.prepare("SELECT code FROM users WHERE company_id = ? AND code IS NOT NULL").bind(company).all<{ code: string }>();
+  const code = makeCode(name, taken.map((t) => t.code));
   const row = await c.env.DB.prepare(
-    `INSERT INTO users (company_id, role, name, ic_no, phone, password_hash, state, branch_id, recruited_by, photo_key, ic_key, created_by)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    `INSERT INTO users (company_id, code, role, name, ic_no, phone, password_hash, state, branch_id, recruited_by, photo_key, ic_key, created_by)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
   )
-    .bind(company, role, name, icNo, phone, await hashPassword(password), state, branchId, recruiter, photo, icPhoto, actor.id)
+    .bind(company, code, role, name, icNo, phone, await hashPassword(password), state, branchId, recruiter, photo, icPhoto, actor.id)
     .first();
   return c.json(row);
 });

@@ -36,6 +36,10 @@ export default function Profile({ me, onLogout }: { me: Me; onLogout: () => void
       </div>
       <div className="card">
         <dl className="facts">
+          <dt>Kod</dt>
+          <dd>
+            <span className="code">{me.user.code ?? "—"}</span>
+          </dd>
           <dt>Telefon</dt>
           <dd className="mono">{me.user.phone}</dd>
           {me.company && (

@@ -154,7 +154,7 @@ receipts.post("/", async (c) => {
            institution, commission_sen, override_sen, item_key, ic_key, video_key, still_key, transfer_key, note, token,
            customer_name, customer_ic, customer_address, number)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-           (SELECT co.code || b.code || '-' || printf('%06d', b.receipt_seq) FROM branches b JOIN companies co ON co.id = b.company_id WHERE b.id = ?))`,
+           (SELECT co.code || '-' || b.code || '-' || printf('%06d', b.receipt_seq) FROM branches b JOIN companies co ON co.id = b.company_id WHERE b.id = ?))`,
       )
       .bind(
         company, branchId, user.id, customerId, agent?.id ?? null, agent?.recruited_by ?? null, kind, gold, silver,
@@ -180,7 +180,7 @@ export async function receiptDetail(db: D1Database, where: string, ...args: unkn
          datetime(r.created_at, '+8 hours') AS created_at,
          co.name AS company, co.ssm, co.address AS company_address, co.phone AS company_phone, co.logo_key,
          b.name AS branch, b.address AS branch_address, b.phone AS branch_phone, b.state,
-         s.name AS staff, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
+         s.name AS staff, s.code AS staff_code, r.customer_name AS customer, r.customer_ic AS ic_no, cu.phone, r.customer_address AS address,
          a.name AS agent, a.phone AS agent_phone
        FROM receipts r
        JOIN companies co ON co.id = r.company_id

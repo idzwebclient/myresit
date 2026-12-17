@@ -2,6 +2,7 @@
 import { Hono } from "hono";
 import { STATES } from "../shared/roles";
 import { type App, fail } from "./auth";
+import { makeCode } from "../shared/codes";
 import * as check from "./check";
 import { branchFilter, companyFor } from "./scope";
 
@@ -38,18 +39,14 @@ branches.post("/", async (c) => {
     if (partner.state !== state) fail(400, "Negeri cawangan mesti sama dengan negeri partner");
   }
 
-  const code = check.code(body, "code", "Kod cawangan", 1, 4);
-  if (await c.env.DB.prepare("SELECT 1 FROM branches WHERE company_id = ? AND code = ?").bind(company, code).first()) {
-    fail(409, "Kod cawangan sudah digunakan");
-  }
-  const prefix = await c.env.DB.prepare("SELECT co.code || ? AS full FROM companies co WHERE co.id = ?").bind(code, company).first<{ full: string }>();
-  if (await c.env.DB.prepare("SELECT 1 FROM branches b JOIN companies co ON co.id = b.company_id WHERE co.code || b.code = ?").bind(prefix!.full).first()) {
-    fail(409, "Kod ini akan menghasilkan no. resit yang sama dengan syarikat lain. Pilih kod cawangan lain.");
-  }
+  const name = check.name(body, "name", "Nama cawangan");
+  const { results: taken } = await c.env.DB.prepare("SELECT code FROM branches WHERE company_id = ?").bind(company).all<{ code: string }>();
+  const owner = await c.env.DB.prepare("SELECT name FROM companies WHERE id = ?").bind(company).first<{ name: string }>();
+  const code = makeCode(name, taken.map((t) => t.code), owner!.name);
   const row = await c.env.DB.prepare(
     "INSERT INTO branches (company_id, partner_id, name, code, state, address, phone) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
   )
-    .bind(company, partnerId, check.name(body, "name", "Nama cawangan"), code, state, check.nameOptional(body, "address"), check.optional(body, "phone", 30))
+    .bind(company, partnerId, name, code, state, check.nameOptional(body, "address"), check.optional(body, "phone", 30))
     .first();
   return c.json(row);
 });
