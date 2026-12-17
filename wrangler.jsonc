@@ -15,7 +15,8 @@
     {
       "binding": "DB",
       "database_name": "myrisit",
-      "database_id": "local",
+      "database_id": "58c2bc51-d91b-4f8e-9fb1-9cd9708c810d",
+      "preview_database_id": "local",
       "migrations_dir": "migrations"
     }
   ],
