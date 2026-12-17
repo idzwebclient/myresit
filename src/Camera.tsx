@@ -1,6 +1,7 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
+import { draw, encode, PHOTO_EDGE } from "./image";
 
 export type Shot = "face" | "ic" | "item" | "slip";
 
@@ -76,7 +77,7 @@ export function useCamera(facing: "user" | "environment", audio = false) {
       return;
     }
     navigator.mediaDevices
-      .getUserMedia({ video: { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio })
+      .getUserMedia({ video: audio ? { facingMode: facing, width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 24, max: 30 } } : { facingMode: facing, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio })
       .then((s) => {
         live = s;
         setStream(s);
@@ -115,12 +116,7 @@ function crop(video: HTMLVideoElement, shot: Shot, width: number, height: number
   const sy = Math.max(0, (b.y - b.h * pad - oy) / scale);
   const sw = Math.min(iw - sx, (b.w * (1 + pad * 2)) / scale);
   const sh = Math.min(ih - sy, (b.h * (1 + pad * 2)) / scale);
-  const out = Math.min(1, 1600 / Math.max(sw, sh));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.round(sw * out);
-  canvas.height = Math.round(sh * out);
-  canvas.getContext("2d")!.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Gagal ambil gambar"))), "image/jpeg", 0.85));
+  return encode(draw(video, sx, sy, sw, sh, PHOTO_EDGE));
 }
 
 export default function Camera({ shot, onCapture, onClose }: { shot: Shot; onCapture: (blob: Blob) => void; onClose: () => void }) {

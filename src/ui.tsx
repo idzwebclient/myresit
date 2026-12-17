@@ -59,7 +59,7 @@ export function PhotoField({ label, value, onChange, company, shot }: { label: s
     setBusy(true);
     setError("");
     try {
-      const image = file.type === "image/jpeg" && shot !== "logo" ? file : await shrink(file, shot === "logo");
+      const image = await shrink(file, shot === "logo");
       onChange(await upload(image, company, shot === "logo" ? "logo" : undefined));
     } catch (e) {
       setError((e as Error).message);

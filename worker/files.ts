@@ -6,12 +6,12 @@ import { companyFor } from "./scope";
 const files = new Hono<App>();
 
 const LIMITS: Record<string, number> = {
-  "image/jpeg": 5,
-  "image/png": 5,
-  "image/webp": 5,
-  "video/webm": 60,
-  "video/mp4": 60,
-  "video/quicktime": 60,
+  "image/jpeg": 2,
+  "image/png": 2,
+  "image/webp": 2,
+  "video/webm": 15,
+  "video/mp4": 15,
+  "video/quicktime": 15,
 };
 
 files.post("/", requireUser, async (c) => {

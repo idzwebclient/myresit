@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Frame, useCamera, useSize } from "./Camera";
 import { Icon } from "./icons";
+import { draw, encode } from "./image";
 
 const MAX_SECONDS = 90;
 const TYPES = ["video/mp4", "video/webm;codecs=vp9,opus", "video/webm"];
@@ -29,18 +30,13 @@ export default function Recorder({ script, onDone, onClose }: { script: string; 
 
   function snap() {
     const v = video.current!;
-    const scale = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.round(v.videoWidth * scale);
-    canvas.height = Math.round(v.videoHeight * scale);
-    canvas.getContext("2d")!.drawImage(v, 0, 0, canvas.width, canvas.height);
-    return new Promise<Blob>((resolve, reject) => canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("Gagal ambil gambar video"))), "image/jpeg", 0.85));
+    return encode(draw(v, 0, 0, v.videoWidth, v.videoHeight, 960));
   }
 
   function start() {
     const chunks: Blob[] = [];
     const mimeType = TYPES.find((t) => MediaRecorder.isTypeSupported(t));
-    const rec = new MediaRecorder(stream!, { mimeType, videoBitsPerSecond: 1_200_000 });
+    const rec = new MediaRecorder(stream!, { mimeType, videoBitsPerSecond: 500_000, audioBitsPerSecond: 32_000 });
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     rec.onstop = () => {
       const blob = new Blob(chunks, { type: rec.mimeType.split(";")[0] });
