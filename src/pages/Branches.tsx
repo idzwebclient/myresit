@@ -125,8 +125,8 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
         <Drawer title="Ubah cawangan" subtitle={`${edit.code} · ${edit.state}`} onClose={() => setEdit(null)}>
           <div className="steps">
             <div className="steps-body">
-              <Field label="Nama cawangan" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
-              <Field label="Alamat" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
+              <Field caps="title" label="Nama cawangan" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
+              <Field caps="title" label="Alamat" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
               <Field label="No. telefon" value={draft.phone} onChange={(v) => setDraft({ ...draft, phone: v })} inputMode="tel" />
               <label className="check">
                 <input type="checkbox" checked={!draft.active} onChange={(e) => setDraft({ ...draft, active: !e.target.checked })} />
@@ -157,7 +157,7 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
                 ready: !!form.name && !!form.code,
                 body: (
                   <>
-                    <Field label="Nama cawangan" value={form.name} onChange={set("name")} placeholder="Qudani Jewels - Alor Setar" />
+                    <Field caps="title" label="Nama cawangan" value={form.name} onChange={set("name")} placeholder="Qudani Jewels - Alor Setar" />
                     <Field label="Kod cawangan" value={form.code} onChange={(v) => set("code")(v.toUpperCase().slice(0, 4))} placeholder="AS" hint="1-4 huruf. Jadi sebahagian nombor resit, contoh QJAS-000001" />
                   </>
                 ),
@@ -181,7 +181,7 @@ export default function Branches({ me, company }: { me: Me; company: number }) {
                 ready: true,
                 body: (
                   <>
-                    <Field label="Alamat" value={form.address} onChange={set("address")} />
+                    <Field caps="title" label="Alamat" value={form.address} onChange={set("address")} />
                     <Field label="No. telefon" value={form.phone} onChange={set("phone")} inputMode="tel" />
                   </>
                 ),

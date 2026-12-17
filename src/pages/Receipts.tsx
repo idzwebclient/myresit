@@ -240,9 +240,9 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                         <Icon name="user" size={16} /> Customer agent <b>{agent}</b>
                       </p>
                     )}
-                    <Field label="Nama penuh" value={form.name} onChange={set("name")} />
+                    <Field caps="title" label="Nama penuh" value={form.name} onChange={set("name")} />
                     <Field label="No. IC" value={form.ic_no} onChange={set("ic_no")} inputMode="numeric" placeholder="900101-14-5678" />
-                    <Field label="Alamat" value={form.address} onChange={set("address")} />
+                    <Field caps="title" label="Alamat" value={form.address} onChange={set("address")} />
                   </>
                 ),
               },
@@ -277,7 +277,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                             options={[...purities.filter((p) => p.metal === it.metal).map((p) => ({ value: p.name, label: p.name })), { value: OTHER, label: OTHER }]}
                           />
                           {it.purity === OTHER && (
-                            <Field label="Nyatakan mutu" value={it.remark} onChange={(v) => setItem(i, { remark: v })} placeholder="Contoh: emas putih 18K" />
+                            <Field caps="title" label="Nyatakan mutu" value={it.remark} onChange={(v) => setItem(i, { remark: v })} placeholder="Contoh: emas putih 18K" />
                           )}
                           <Field label="Berat (g)" value={it.weight_g} onChange={(v) => setItem(i, { weight_g: v })} inputMode="decimal" placeholder="0.00" />
                           {!pajak && <Field label="Jumlah harga (RM)" value={it.amount} onChange={(v) => setItem(i, { amount: v })} inputMode="decimal" placeholder="0.00" />}
@@ -292,7 +292,7 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
 
                     {form.kind === "pajak" && (
                       <div className="grid-2">
-                        <Field label="Institusi pajak" value={form.institution} onChange={set("institution")} />
+                        <Field caps="title" label="Institusi pajak" value={form.institution} onChange={set("institution")} />
                         <Field label="Nilai tebus (RM)" value={form.redeem} onChange={set("redeem")} inputMode="decimal" hint="Dibayar kepada kedai pajak" />
                         <Field label="Bayaran kepada customer (RM)" value={form.payout} onChange={set("payout")} inputMode="decimal" />
                       </div>
@@ -309,9 +309,9 @@ export default function Receipts({ me, company, start = false }: { me: Me; compa
                     {form.method === "campur" && <Field label="Bayaran tunai (RM)" value={form.cash} onChange={set("cash")} inputMode="decimal" hint={`Baki ${rmSen(Math.max(transfer, 0))} melalui bank`} />}
                     {transfer > 0 && (
                       <div className="grid-2">
-                        <Field label="Nama bank" value={form.bank_name} onChange={set("bank_name")} placeholder="Maybank" />
+                        <Field caps="title" label="Nama bank" value={form.bank_name} onChange={set("bank_name")} placeholder="Maybank" />
                         <Field label="No. akaun" value={form.bank_account} onChange={set("bank_account")} inputMode="numeric" />
-                        <Field label="Nama pemegang akaun" value={form.bank_holder} onChange={set("bank_holder")} />
+                        <Field caps="title" label="Nama pemegang akaun" value={form.bank_holder} onChange={set("bank_holder")} />
                       </div>
                     )}
 

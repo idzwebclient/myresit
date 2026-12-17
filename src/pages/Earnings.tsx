@@ -190,9 +190,9 @@ export default function Earnings({ me }: { me: Me }) {
               <button type="button" className="link" onClick={() => set("amount")(String(data.balance / 100))}>
                 Keluarkan semua baki ({rm(data.balance)})
               </button>
-              <Field label="Nama bank" value={form.bank_name} onChange={set("bank_name")} placeholder="Maybank" />
+              <Field caps="title" label="Nama bank" value={form.bank_name} onChange={set("bank_name")} placeholder="Maybank" />
               <Field label="No. akaun" value={form.bank_account} onChange={set("bank_account")} inputMode="numeric" />
-              <Field label="Nama pemegang akaun" value={form.bank_holder} onChange={set("bank_holder")} />
+              <Field caps="title" label="Nama pemegang akaun" value={form.bank_holder} onChange={set("bank_holder")} />
               <p className="muted">HQ akan semak dan bayar ke akaun ini. Status boleh dilihat dalam Sejarah withdraw.</p>
             </div>
             {error && <p className="alert">{error}</p>}

@@ -108,7 +108,7 @@ export default function Customers() {
           <div className="steps">
             <div className="steps-body">
               <Field label="No. telefon customer" value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} inputMode="tel" placeholder="0123456789" autoComplete="off" />
-              <Field label="Nama (pilihan)" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="Nama customer" />
+              <Field caps="title" label="Nama (pilihan)" value={form.name} onChange={(v) => setForm({ ...form, name: v })} placeholder="Nama customer" />
               <p className="muted">Kalau no. ini sudah didaftar agent lain, atau customer sudah pernah datang ke kedai tanpa agent, pendaftaran akan ditolak.</p>
             </div>
             {error && <p className="alert">{error}</p>}

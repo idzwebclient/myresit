@@ -90,9 +90,9 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
         <Drawer title="Ubah syarikat" subtitle={`Kod resit ${edit.code} (tidak boleh diubah)`} onClose={() => setEdit(null)}>
           <div className="steps">
             <div className="steps-body">
-              <Field label="Nama syarikat" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
-              <Field label="No. SSM" value={draft.ssm} onChange={(v) => setDraft({ ...draft, ssm: v })} />
-              <Field label="Alamat" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
+              <Field caps="title" label="Nama syarikat" value={draft.name} onChange={(v) => setDraft({ ...draft, name: v })} />
+              <Field caps="upper" label="No. SSM" value={draft.ssm} onChange={(v) => setDraft({ ...draft, ssm: v })} />
+              <Field caps="title" label="Alamat" value={draft.address} onChange={(v) => setDraft({ ...draft, address: v })} />
               <Field label="No. telefon" value={draft.phone} onChange={(v) => setDraft({ ...draft, phone: v })} inputMode="tel" />
               <PhotoField label="Logo syarikat" value={draft.logo_key} onChange={(v) => setDraft({ ...draft, logo_key: v })} shot="logo" />
               {owner && (
@@ -125,9 +125,9 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
                 ready: !!form.name && form.code.length >= 2,
                 body: (
                   <>
-                    <Field label="Nama syarikat" value={form.name} onChange={set("name")} placeholder="Qudani Jewels" />
+                    <Field caps="title" label="Nama syarikat" value={form.name} onChange={set("name")} placeholder="Qudani Jewels" />
                     <Field label="Kod resit" value={form.code} onChange={(v) => set("code")(v.toUpperCase().slice(0, 4))} placeholder="QJ" hint="2-4 huruf, unik bagi setiap syarikat" />
-                    <Field label="No. SSM" value={form.ssm} onChange={set("ssm")} />
+                    <Field caps="upper" label="No. SSM" value={form.ssm} onChange={set("ssm")} />
                   </>
                 ),
               },
@@ -136,7 +136,7 @@ export default function Companies({ list, reload, owner }: { list: Company[]; re
                 ready: true,
                 body: (
                   <>
-                    <Field label="Alamat" value={form.address} onChange={set("address")} />
+                    <Field caps="title" label="Alamat" value={form.address} onChange={set("address")} />
                     <Field label="No. telefon" value={form.phone} onChange={set("phone")} inputMode="tel" />
                   </>
                 ),

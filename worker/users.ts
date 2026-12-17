@@ -38,7 +38,7 @@ users.post("/", async (c) => {
   if (!CREATES[actor.role].includes(role)) fail(403, "Anda tidak boleh daftar peranan ini");
 
   const company = await companyFor(c, body.company_id);
-  const name = check.text(body, "name", "Nama");
+  const name = check.name(body, "name", "Nama");
   const icNo = check.ic(body);
   const phone = check.phone(body);
   const password = check.password(body);
@@ -116,7 +116,7 @@ async function managed(c: Context<App>) {
 users.patch("/:id", async (c) => {
   const target = await managed(c);
   const body = await check.body(c);
-  const name = check.text(body, "name", "Nama");
+  const name = check.name(body, "name", "Nama");
   const phone = check.phone(body);
   const active = body.active === false ? 0 : 1;
   if (await c.env.DB.prepare("SELECT 1 FROM users WHERE phone = ? AND id != ?").bind(phone, target.id).first()) fail(409, "No. telefon sudah didaftarkan");

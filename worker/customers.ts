@@ -31,7 +31,7 @@ customers.post("/", async (c) => {
   agentOnly(user.role);
   const body = await check.body(c);
   const phone = check.phone(body);
-  const name = check.optional(body, "name");
+  const name = check.nameOptional(body, "name");
   const existing = await c.env.DB.prepare(
     "SELECT cu.id, cu.agent_id, EXISTS (SELECT 1 FROM receipts r WHERE r.customer_id = cu.id) AS visited FROM customers cu WHERE cu.company_id = ? AND cu.phone = ?",
   )

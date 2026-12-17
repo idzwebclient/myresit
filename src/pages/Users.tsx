@@ -219,7 +219,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
           {canManage && (
             <div className="reset">
               <h3>Ubah maklumat</h3>
-              <Field label="Nama penuh" value={info.name} onChange={(v) => setInfo({ ...info, name: v })} />
+              <Field caps="title" label="Nama penuh" value={info.name} onChange={(v) => setInfo({ ...info, name: v })} />
               <Field label="No. telefon (untuk log masuk)" value={info.phone} onChange={(v) => setInfo({ ...info, phone: v })} inputMode="tel" />
               <button type="button" className="btn primary" disabled={!infoChanged || busy} onClick={saveInfo}>
                 <Icon name="check" size={18} /> Simpan maklumat
@@ -261,7 +261,7 @@ export default function Users({ me, company }: { me: Me; company: number }) {
                 ready: !!form.name && form.ic_no.replace(/\D/g, "").length === 12 && form.phone.length >= 10,
                 body: (
                   <>
-                    <Field label="Nama penuh (ikut IC)" value={form.name} onChange={set("name")} autoComplete="off" />
+                    <Field caps="title" label="Nama penuh (ikut IC)" value={form.name} onChange={set("name")} autoComplete="off" />
                     <Field label="No. IC" value={form.ic_no} onChange={set("ic_no")} inputMode="numeric" placeholder="900101021234" hint="12 digit, tanpa sengkang" />
                     <Field label="No. telefon" value={form.phone} onChange={set("phone")} inputMode="tel" placeholder="0123456789" hint="Digunakan untuk log masuk" />
                   </>

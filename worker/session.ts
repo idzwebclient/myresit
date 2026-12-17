@@ -17,7 +17,7 @@ session.post("/setup", async (c) => {
   const row = await c.env.DB.prepare(
     "INSERT INTO users (role, name, ic_no, phone, password_hash) VALUES ('owner', ?, ?, ?, ?) RETURNING id",
   )
-    .bind(check.text(body, "name", "Nama"), check.ic(body), check.phone(body), await hashPassword(check.password(body)))
+    .bind(check.name(body, "name", "Nama"), check.ic(body), check.phone(body), await hashPassword(check.password(body)))
     .first<{ id: number }>();
   await startSession(c, row!.id);
   return c.json({ ok: true });

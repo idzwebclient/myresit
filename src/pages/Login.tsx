@@ -50,7 +50,7 @@ export default function Login({ setup, onDone }: { setup: boolean; onDone: () =>
         {setup && (
           <>
             <Field label="Kunci setup" value={form.key} onChange={set("key")} type="password" />
-            <Field label="Nama penuh" value={form.name} onChange={set("name")} autoComplete="name" />
+            <Field caps="title" label="Nama penuh" value={form.name} onChange={set("name")} autoComplete="name" />
             <Field label="No. IC" value={form.ic_no} onChange={set("ic_no")} inputMode="numeric" />
           </>
         )}

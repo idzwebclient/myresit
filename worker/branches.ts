@@ -45,7 +45,7 @@ branches.post("/", async (c) => {
   const row = await c.env.DB.prepare(
     "INSERT INTO branches (company_id, partner_id, name, code, state, address, phone) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id",
   )
-    .bind(company, partnerId, check.text(body, "name", "Nama cawangan"), code, state, check.optional(body, "address"), check.optional(body, "phone", 30))
+    .bind(company, partnerId, check.name(body, "name", "Nama cawangan"), code, state, check.nameOptional(body, "address"), check.optional(body, "phone", 30))
     .first();
   return c.json(row);
 });
@@ -60,7 +60,7 @@ branches.patch("/:id", async (c) => {
     .first<{ id: number; partner_id: number | null }>();
   if (!branch) fail(404, "Cawangan tidak dijumpai");
   await c.env.DB.prepare("UPDATE branches SET name = ?, address = ?, phone = ?, active = ? WHERE id = ?")
-    .bind(check.text(body, "name", "Nama cawangan"), check.optional(body, "address"), check.optional(body, "phone", 30), body.active === false ? 0 : 1, branch.id)
+    .bind(check.name(body, "name", "Nama cawangan"), check.nameOptional(body, "address"), check.optional(body, "phone", 30), body.active === false ? 0 : 1, branch.id)
     .run();
   return c.json({ ok: true });
 });

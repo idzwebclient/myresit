@@ -1,15 +1,16 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { Hono } from "hono";
 import { type App, fail } from "./auth";
+import { upper } from "../shared/text";
 import * as check from "./check";
 import { DEFAULT_PURITIES } from "./settings";
 
 const companies = new Hono<App>();
 
 const fields = (body: Record<string, unknown>) => [
-  check.text(body, "name", "Nama syarikat"),
-  check.optional(body, "ssm", 40),
-  check.optional(body, "address"),
+  check.name(body, "name", "Nama syarikat"),
+  upper(check.optional(body, "ssm", 40)),
+  check.nameOptional(body, "address"),
   check.optional(body, "phone", 30),
   check.optional(body, "logo_key", 120) || null,
 ];

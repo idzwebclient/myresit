@@ -1,5 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import type { Context } from "hono";
+import { tidy } from "../shared/text";
 import { fail } from "./auth";
 
 type Body = Record<string, unknown>;
@@ -16,6 +17,10 @@ export function text(body: Body, key: string, label: string, max = 200) {
   if (value.length > max) fail(400, `${label} terlalu panjang`);
   return value;
 }
+
+export const name = (body: Body, key: string, label: string, max = 200) => tidy(text(body, key, label, max));
+
+export const nameOptional = (body: Body, key: string, max = 300) => tidy(optional(body, key, max));
 
 export function optional(body: Body, key: string, max = 300) {
   const value = typeof body[key] === "string" ? (body[key] as string).trim() : "";

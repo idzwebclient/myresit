@@ -64,9 +64,9 @@ receipts.post("/", async (c) => {
 
   const customerBody = (body.customer ?? {}) as Record<string, unknown>;
   const phone = check.phone(customerBody);
-  const name = check.text(customerBody, "name", "Nama pelanggan");
+  const name = check.name(customerBody, "name", "Nama pelanggan");
   const icNo = check.ic(customerBody);
-  const address = check.optional(customerBody, "address");
+  const address = check.nameOptional(customerBody, "address");
 
   const { results: allowed } = await c.env.DB.prepare("SELECT metal, name FROM purities WHERE company_id = ? AND active = 1").bind(company).all<{ metal: string; name: string }>();
   const rawItems = Array.isArray(body.items) ? (body.items as Record<string, unknown>[]) : [];
@@ -81,7 +81,7 @@ receipts.post("/", async (c) => {
     const picked = check.text(item, "purity", "Mutu", 20);
     const other = picked === OTHER;
     if (!other && !allowed.some((a) => a.metal === metal && a.name === picked)) fail(400, `Mutu ${picked} tiada dalam senarai`);
-    const purity = other ? `${OTHER} (${check.text(item, "remark", "Keterangan mutu lain-lain", 60)})` : picked;
+    const purity = other ? `${OTHER} (${check.name(item, "remark", "Keterangan mutu lain-lain", 60)})` : picked;
     return { metal, purity, weight, amount };
   });
 
@@ -98,7 +98,7 @@ receipts.post("/", async (c) => {
   const transfer = paid - cash;
   if (cash < 0 || transfer < 0) fail(400, "Jumlah tunai melebihi baki dibayar");
   const bank = transfer > 0
-    ? [check.text(body, "bank_name", "Nama bank", 60), check.text(body, "bank_account", "No. akaun", 30).replace(/\s/g, ""), check.text(body, "bank_holder", "Nama pemegang akaun", 100)]
+    ? [check.name(body, "bank_name", "Nama bank", 60), check.text(body, "bank_account", "No. akaun", 30).replace(/\s/g, ""), check.name(body, "bank_holder", "Nama pemegang akaun", 100)]
     : ["", "", ""];
 
   const keys = ["item_key", "ic_key", "video_key", "still_key"].map((k, i) => check.text(body, k, ["Gambar barang", "Gambar IC", "Video akuan", "Gambar video akuan"][i], 120));
@@ -133,7 +133,7 @@ receipts.post("/", async (c) => {
       )
       .bind(
         company, branchId, user.id, customerId, agent?.id ?? null, agent?.recruited_by ?? null, kind, gold, silver,
-        value, redeem, loan, paid, cash, transfer, ...bank, kind === "pajak" ? check.text(body, "institution", "Institusi") : "", commission, override,
+        value, redeem, loan, paid, cash, transfer, ...bank, kind === "pajak" ? check.name(body, "institution", "Institusi") : "", commission, override,
         ...keys, transferKey, check.optional(body, "note"), token, branchId,
       ),
     ...items.map((i) =>

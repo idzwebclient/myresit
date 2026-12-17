@@ -52,7 +52,7 @@ wallet.post("/withdraw", async (c) => {
   const body = await check.body(c);
   const amount = Math.round(Number(body.amount) * 100);
   if (!(amount >= 1000)) fail(400, "Jumlah minimum RM10");
-  const bank = [check.text(body, "bank_name", "Nama bank", 60), check.text(body, "bank_account", "No. akaun", 30).replace(/\s/g, ""), check.text(body, "bank_holder", "Nama pemegang akaun", 100)];
+  const bank = [check.name(body, "bank_name", "Nama bank", 60), check.text(body, "bank_account", "No. akaun", 30).replace(/\s/g, ""), check.name(body, "bank_holder", "Nama pemegang akaun", 100)];
   const row = await c.env.DB.prepare(
     `INSERT INTO withdrawals (company_id, agent_id, amount_sen, bank_name, bank_account, bank_holder)
      SELECT ?, ?, ?, ?, ?, ? WHERE (${balanceSql(user.id)}) >= ? RETURNING id`,

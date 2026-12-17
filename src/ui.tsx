@@ -1,5 +1,6 @@
 /*! © Trulab Production. Developed by Trulab Studio Division. */
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import { tidy, upper } from "../shared/text";
 import { fileUrl, upload } from "./api";
 import Camera, { type Shot } from "./Camera";
 import { Icon, type IconName } from "./icons";
@@ -15,13 +16,16 @@ type FieldProps = {
   inputMode?: "numeric" | "decimal" | "tel" | "text";
   autoComplete?: string;
   hint?: string;
+  caps?: "title" | "upper";
 };
 
-export function Field({ label, value, onChange, type = "text", placeholder, inputMode, autoComplete, hint }: FieldProps) {
+export function Field({ label, value, onChange, type = "text", placeholder, inputMode, autoComplete, hint, caps }: FieldProps) {
   return (
     <label className="field">
       <span className="label">{label}</span>
-      <input type={type} value={value} placeholder={placeholder} inputMode={inputMode} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)} />
+      <input type={type} value={value} placeholder={placeholder} inputMode={inputMode} autoComplete={autoComplete} onChange={(e) => onChange(e.target.value)}
+        onBlur={caps && value ? () => onChange((caps === "upper" ? upper : tidy)(value)) : undefined}
+      />
       {hint && <small className="hint">{hint}</small>}
     </label>
   );
